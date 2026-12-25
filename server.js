@@ -1,8 +1,8 @@
 'use strict';
 const crypto=require('crypto');
-const SECRET='fa199b543489262ef43fa1a40ca74a08738667afaf1d8810bad2a79e34cc406c';
+const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('qDi71PZBETrUBniiiHbkJutiHqYlpeeVWmFT2HDXdfE=','base64');
+const SHELL_KEY=Buffer.from('nX7W0Fggea5bU16MvVm/ia+rOATeI4DBv1LVDhQIiOo=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
