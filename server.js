@@ -2,10 +2,37 @@
 const crypto=require('crypto');
 const SECRET='fa199b543489262ef43fa1a40ca74a08738667afaf1d8810bad2a79e34cc406c';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('H8uxLbQvgYTIq98sBMMOGywOfzPnU/Q276ZEs1Ct4kg=','base64');
+const SHELL_KEY=Buffer.from('r/Na1GaZmgEgl4i4ImUZFik7xtGwjBC01HtCYqF4vjc=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
+
+const DB=process.env.DATABASE_URL||'';
+async function sql(query,params){
+  if(!DB)throw new Error('no db');
+  const host=new URL(DB).host;
+  const r=await fetch('https://'+host+'/sql',{method:'POST',headers:{'content-type':'application/json','Neon-Connection-String':DB},body:JSON.stringify({query,params:params||[]})});
+  if(!r.ok)throw new Error('db '+r.status);
+  return r.json();
+}
+const sha=v=>crypto.createHash('sha256').update(String(v)).digest('hex');
+const rl=new Map();
+function rate(id){const t=rl.get(id)||{n:0,ts:Date.now()};if(Date.now()-t.ts>60000){t.n=0;t.ts=Date.now();}t.n++;rl.set(id,t);return t.n<=120;}
+async function authKey(req){
+  const k=String(req.headers['x-core-key']||'');
+  if(!k)return null;
+  if(k===CORE_KEY)return {name:'admin',scope:'admin',id:'admin'};
+  try{
+    const j=await sql('select id,name,scope from keys where hash=$1 and revoked=false limit 1',[sha(k)]);
+    if(!j.rows||!j.rows.length)return null;
+    const row=j.rows[0];
+    await sql('update keys set last_used=now() where id=$1',[row.id]);
+    return row;
+  }catch(e){return null;}
+}
+const SCOPE={admin:['admin','report','read','voice','tools'],report:['report'],read:['read'],voice:['voice','read'],tools:['tools','read']};
+const can=(k,need)=>k&&(k.scope==='admin'||(SCOPE[k.scope]||[]).indexOf(need)>=0);
+
 let SHELL=null;
 function origin(req){
   const h=req.headers['x-forwarded-host']||req.headers.host||process.env.VERCEL_URL||'zama-core.vercel.app';
@@ -70,6 +97,77 @@ module.exports=async function(req,res){
       products:D.products.map(x=>({name:x.name,state:x.state,url:x.url}))};
     return send(res,200,JSON.stringify(body),{'content-type':'application/json'});
   }
+
+  if(p==='/api/report'&&req.method==='POST'){
+    const k=await authKey(req);
+    if(!can(k,'report'))return send(res,401,'{"ok":false}','application/json');
+    if(!rate(k.id))return send(res,429,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const cut=v=>String(v==null?'':v).slice(0,600);
+    if(!b.agent&&!b.name)return send(res,400,'{"ok":false,"error":"agent chahiye"}','application/json');
+    try{
+      await sql('insert into reports(agent,work,now,done,stuck) values($1,$2,$3,$4,$5)',
+        [cut(b.agent||b.name),cut(b.work),cut(b.now),cut(b.done),cut(b.stuck)]);
+      return send(res,200,'{"ok":true}','application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/agents'){
+    const k=await authKey(req);
+    const authed=valid(cookies(req)[COOKIE])||can(k,'read');
+    if(!authed)return send(res,401,'{"ok":false}','application/json');
+    try{
+      const j=await sql('select distinct on (agent) agent,work,now,done,stuck,ts from reports order by agent, ts desc',[]);
+      const rows=j.rows||[];
+      const now=Date.now();
+      const out=rows.map(r=>{
+        const t=new Date(r.ts).getTime();
+        const mins=Math.floor((now-t)/60000);
+        const color=mins<=120?'green':mins<=360?'yellow':'red';
+        return {agent:r.agent,work:r.work,now:r.now,done:r.done,stuck:r.stuck,ts:r.ts,mins,color};
+      }).sort((a,b)=>b.mins-a.mins);
+      return send(res,200,JSON.stringify({ok:true,agents:out}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/keys'&&req.method==='GET'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    try{const j=await sql('select id,name,scope,created,last_used,revoked from keys order by created desc',[]);
+      return send(res,200,JSON.stringify({ok:true,keys:j.rows||[]}),'application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/keys'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const name=String(b.name||'').slice(0,60), scope=String(b.scope||'report');
+    if(!name)return send(res,400,'{"ok":false}','application/json');
+    if(['report','read','voice','tools','admin'].indexOf(scope)<0)return send(res,400,'{"ok":false}','application/json');
+    const key='zc_'+crypto.randomBytes(18).toString('base64url');
+    const id='k_'+crypto.randomBytes(6).toString('hex');
+    try{await sql('insert into keys(id,name,scope,hash) values($1,$2,$3,$4)',[id,name,scope,sha(key)]);
+      return send(res,200,JSON.stringify({ok:true,id,name,scope,key}),'application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/keys/revoke'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    try{await sql('update keys set revoked=true where id=$1',[String(b.id||'')]);
+      return send(res,200,'{"ok":true}','application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/say'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    try{await sql('insert into say(agent,body) values($1,$2)',[String(b.agent||'').slice(0,60),String(b.body||'').slice(0,800)]);
+      return send(res,200,'{"ok":true}','application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/say'&&req.method==='GET'){
+    const k=await authKey(req);
+    if(!can(k,'admin'))return send(res,401,'{"ok":false}','application/json');
+    try{const j=await sql('select id,agent,body,ts,seen from say where seen=false order by ts asc limit 50',[]);
+      return send(res,200,JSON.stringify({ok:true,messages:j.rows||[]}),'application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+
   if(p==='/login'&&req.method==='GET'){
     const err=url.searchParams.get('e')==='1'?'Password galat hai.':'';
     return html(res,200,S.login.replace('__ERR__',err));
