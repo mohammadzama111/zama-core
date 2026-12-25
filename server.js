@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET='fa199b543489262ef43fa1a40ca74a08738667afaf1d8810bad2a79e34cc406c';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('/zJoWuaNDmy3gOQTlxFPOK0qmwI4bcuVJdM9uGiLuio=','base64');
+const SHELL_KEY=Buffer.from('qDi71PZBETrUBniiiHbkJutiHqYlpeeVWmFT2HDXdfE=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -77,6 +77,24 @@ async function hubOk(password){
   }catch(e){return false;}
 }
 function send(res,code,body,headers){res.statusCode=code;res.setHeader('cache-control','no-store');res.setHeader('x-robots-tag','noindex, nofollow');Object.entries(headers||{}).forEach(([k,v])=>res.setHeader(k,v));res.end(body);}
+
+function sharePage(x){
+  const css='<style>html,body{margin:0;background:#081712;color:#eef5f1;font:16px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}'
+   +'.w{max-width:520px;margin:0 auto;padding:36px 20px}.b{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#0f2b21;border:1px solid #1b3529;color:#e8c06a;font-weight:800}'
+   +'h1{font-size:22px;margin:16px 0 6px}p{color:#95ada2;font-size:14px;margin:0 0 14px}'
+   +'.c{background:#0d211a;border:1px solid #1b3529;border-radius:16px;padding:16px;margin:14px 0}'
+   +'.t{font-weight:650;font-size:17px}.g{color:#8ff0b6;border:1px solid #2b6a4d;background:#0f2a20;border-radius:999px;padding:3px 10px;font-size:12px;display:inline-block;margin-top:8px}'
+   +'a{color:#5b8cff}.f{color:#6d8479;font-size:12px;margin-top:22px}</style>';
+  if(!x)return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link band</title>'+css+'</head><body><div class="w"><div class="b">Z</div><h1>Ye link band ho gaya</h1><p>Link ki time poori ho gayi hai ya owner ne band kar diya hai.</p><div class="f">Zama Core</div></div></body></html>';
+  const p=x.work||{};
+  const st=p.state==='live'?'live':p.state==='password'?'password ke peeche':p.state==='down'?'band':'';
+  let body='<div class="c"><div class="t">'+String(p.name||'').replace(/[<>&]/g,'')+'</div>';
+  if(x.level>=2&&st)body+='<div class="g">'+st+'</div>';
+  if(x.level>=3&&p.url)body+='<div style="margin-top:12px"><a href="'+p.url+'" rel="noopener">'+p.url+'</a></div>';
+  body+='</div>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+(p.name||'Zama')+'</title><meta name="robots" content="noindex">'+css+'</head><body><div class="w"><div class="b">Z</div><h1>'+(p.name||'Zama')+'</h1><p>Owner ne ye page aapke liye share kiya hai.</p>'+body+'<div class="f">Zama Core | link '+(new Date(x.expires).toLocaleDateString('en-IN'))+' tak</div></div></body></html>';
+}
+
 function html(res,code,body,extra){send(res,code,body,Object.assign({'content-type':'text/html; charset=utf-8'},extra||{}));}
 module.exports=async function(req,res){
   const ip=String(req.headers['x-forwarded-for']||'x').split(',')[0].trim();
@@ -97,6 +115,49 @@ module.exports=async function(req,res){
       khule:D.master.works.filter(w=>w.state==='khula').length,
       products:D.products.map(x=>({name:x.name,state:x.state,url:x.url}))};
     return send(res,200,JSON.stringify(body),{'content-type':'application/json'});
+  }
+
+
+  if(p.indexOf('/s/')===0){
+    const tok=p.slice(3);
+    try{
+      const j=await sql('select id,work,level,recipient,expires,revoked from shares where token_hash=$1 limit 1',[sha(tok)]);
+      const row=(j.rows||[])[0];
+      const bad=!row||row.revoked||new Date(row.expires).getTime()<Date.now();
+      if(bad)return html(res,410,sharePage(null),{});
+      await sql('insert into share_views(share_id,ip) values($1,$2)',[row.id,ip]);
+      const prod=(S.data.products||[]).filter(function(x){return x.name===row.work;})[0]||{name:row.work};
+      return html(res,200,sharePage({work:prod,level:row.level,expires:row.expires}),{});
+    }catch(e){return html(res,410,sharePage(null),{});}
+  }
+  if(p==='/api/share'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const work=String(b.work||'').slice(0,80);
+    const level=Math.max(1,Math.min(3,parseInt(b.level||'1',10)||1));
+    const days=Math.max(1,Math.min(30,parseInt(b.days||'7',10)||7));
+    if(!work)return send(res,400,'{"ok":false,"error":"work"}','application/json');
+    const token=crypto.randomBytes(24).toString('base64url');
+    const id='s_'+crypto.randomBytes(6).toString('hex');
+    try{
+      const exp=new Date(Date.now()+days*86400000).toISOString();
+      await sql('insert into shares(id,token_hash,work,level,recipient,expires) values($1,$2,$3,$4,$5,$6::timestamptz)',
+        [id,sha(token),work,level,String(b.to||'').slice(0,120),exp]);
+      return send(res,200,JSON.stringify({ok:true,id,url:'https://'+req.headers.host+'/s/'+token,days}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/shares'&&req.method==='GET'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const j=await sql('select s.id,s.work,s.level,s.recipient,s.created,s.expires,s.revoked,(select count(*) from share_views v where v.share_id=s.id) as views,(select max(ts) from share_views v where v.share_id=s.id) as last_view from shares s order by s.created desc limit 50',[]);
+      return send(res,200,JSON.stringify({ok:true,shares:j.rows||[]}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/share/revoke'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    try{await sql('update shares set revoked=true where id=$1',[String(b.id||'')]);
+      return send(res,200,'{"ok":true}','application/json');}catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
 
   if(p==='/api/report'&&req.method==='POST'){
