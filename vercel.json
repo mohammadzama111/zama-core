@@ -1,1 +1,1 @@
-{"rewrites":[{"source":"/api/core","destination":"/api/app"},{"source":"/((?!api/|shell\\.enc).*)","destination":"/api/app"}]}
+{"rewrites":[{"source":"/api/core","destination":"/api/app"},{"source":"/api/report","destination":"/api/app"},{"source":"/api/agents","destination":"/api/app"},{"source":"/api/keys","destination":"/api/app"},{"source":"/api/keys/revoke","destination":"/api/app"},{"source":"/api/say","destination":"/api/app"},{"source":"/((?!api/|shell\\.enc).*)","destination":"/api/app"}]}
