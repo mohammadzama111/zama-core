@@ -1,1 +1,51 @@
-{"rewrites":[{"source":"/api/core","destination":"/api/app"},{"source":"/api/report","destination":"/api/app"},{"source":"/api/agents","destination":"/api/app"},{"source":"/api/keys","destination":"/api/app"},{"source":"/api/keys/revoke","destination":"/api/app"},{"source":"/api/say","destination":"/api/app"},{"source":"/((?!api/|shell\\.enc).*)","destination":"/api/app"}]}
+{
+  "rewrites": [
+    {
+      "source": "/api/core",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/api/report",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/api/agents",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/api/keys",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/api/keys/revoke",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/api/say",
+      "destination": "/api/app"
+    },
+    {
+      "source": "/apk/zamacore-latest.apk",
+      "destination": "/zamacore-latest.apk"
+    },
+    {
+      "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk).*)",
+      "destination": "/api/app"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/apk/zamacore-latest.apk",
+      "headers": [
+        {
+          "key": "content-type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "content-disposition",
+          "value": "attachment; filename=\"zamacore-1.0.0-armv7.apk\""
+        }
+      ]
+    }
+  ]
+}

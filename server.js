@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('KZbn9uQ17bRE/XWGYvx2CYDGLxqg/ftAero3NLRe+Us=','base64');
+const SHELL_KEY=Buffer.from('24evk5LwlF8tkShxI55Y3CXCTKlItmoo/4GqT/raVBc=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -203,6 +203,27 @@ module.exports=async function(req,res){
   }
 
 
+
+  if(p==='/api/library'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const LIB_URL=process.env.LIB_SUPABASE_URL||'https://ruwtcyjaqwujtlncpure.supabase.co';
+    const LIB_KEY=process.env.LIB_SUPABASE_KEY||'sb_publishable_wdMlDUIT0jzJImPlyexzbQ_kA5eSP49';
+    const q=String(url.searchParams.get('q')||'').trim().slice(0,80);
+    const lim=Math.min(40,Math.max(1,parseInt(url.searchParams.get('limit')||'20',10)||20));
+    const cols='id,title,author,category,description,file_url';
+    let qs='/rest/v1/books?select='+cols+'&limit='+lim+'&order=title.asc';
+    if(q){
+      const safe=q.replace(/[(),*]/g,' ').trim();
+      qs+='&or=(title.ilike.*'+encodeURIComponent(safe)+'*,author.ilike.*'+encodeURIComponent(safe)+'*)';
+    }
+    try{
+      const r=await fetch(LIB_URL+qs,{headers:{apikey:LIB_KEY,authorization:'Bearer '+LIB_KEY}});
+      if(!r.ok)throw new Error('lib '+r.status);
+      const rows=await r.json();
+      return send(res,200,JSON.stringify({ok:true,q:q,count:rows.length,books:rows}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+
   if(p==='/api/brain'&&req.method==='GET'){
     if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const prov=[];
@@ -213,8 +234,11 @@ module.exports=async function(req,res){
   }
 
   if(p==='/apk/version.json'){
-    const url=process.env.CORE_APK_URL||'';
-    const body={version:process.env.CORE_APK_VERSION||null,url:url||null,size:null,available:!!url,minAndroid:5,min_android:5,notes:url?'':'App Studio is building the native app. Nothing to download yet.'};
+    const url=process.env.CORE_APK_URL||'/apk/zamacore-latest.apk';
+    const ver=process.env.CORE_APK_VERSION||'1.0.0';
+    const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
+    const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
+    const body={version:ver,url:'https://'+req.headers.host+url,size:size,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
     return send(res,200,JSON.stringify(body),'application/json');
   }
   if(p==='/apk/zamacore-latest.apk'){
