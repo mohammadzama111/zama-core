@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('G7HCIozl4/psZZhngSxJqLk//YQxRHEi8xBbihwKZyo=','base64');
+const SHELL_KEY=Buffer.from('xco+FjD2CRoDS8WKZMOrjMzkK0+w1jcxjDDRxYLMdSA=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -18,6 +18,49 @@ async function sql(query,params){
 const sha=v=>crypto.createHash('sha256').update(String(v)).digest('hex');
 const rl=new Map();
 function rate(id){const t=rl.get(id)||{n:0,ts:Date.now()};if(Date.now()-t.ts>60000){t.n=0;t.ts=Date.now();}t.n++;rl.set(id,t);return t.n<=120;}
+
+async function aiAsk(system,user){
+  const tries=[];
+  if(process.env.GEMINI_API_KEY)tries.push(async function(){
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+process.env.GEMINI_API_KEY,
+      {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{temperature:0.3,maxOutputTokens:400}})});
+    if(!r.ok)throw new Error('gemini '+r.status);
+    const j=await r.json();
+    const txt=(((j.candidates||[])[0]||{}).content||{}).parts;
+    if(!txt||!txt[0]||!txt[0].text)throw new Error('gemini empty');
+    return txt[0].text.trim();
+  });
+  if(process.env.OPENROUTER_API_KEY)tries.push(async function(){
+    const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
+      headers:{'content-type':'application/json','authorization':'Bearer '+process.env.OPENROUTER_API_KEY},
+      body:JSON.stringify({model:'google/gemini-2.0-flash-exp:free',messages:[{role:'system',content:system},{role:'user',content:user}],max_tokens:400})});
+    if(!r.ok)throw new Error('or '+r.status);
+    const j=await r.json();
+    const txt=((((j.choices||[])[0]||{}).message)||{}).content;
+    if(!txt)throw new Error('or empty');
+    return String(txt).trim();
+  });
+  if(process.env.POLLINATIONS_TOKEN||process.env.ALLOW_POLLINATIONS)tries.push(async function(){
+    const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent(system+'\n\n'+user),{headers:process.env.POLLINATIONS_TOKEN?{'authorization':'Bearer '+process.env.POLLINATIONS_TOKEN}:{}});
+    if(!r.ok)throw new Error('poll '+r.status);
+    const t=await r.text();
+    if(!t||t.length<2)throw new Error('poll empty');
+    return t.trim();
+  });
+  for(const f of tries){ try{ const out=await f(); if(out)return out; }catch(e){} }
+  return null;
+}
+async function context(S){
+  let agents=[],shares=0,reqs=[];
+  try{const a=await sql('select distinct on (agent) agent,work,now,ts from reports order by agent, ts desc',[]);agents=a.rows||[];}catch(e){}
+  try{const s=await sql('select count(*) as n from shares where revoked=false and expires>now()',[]);shares=+(s.rows[0]||{}).n||0;}catch(e){}
+  try{const q=await sql('select title from requests where status=$1 order by created desc limit 5',['open']);reqs=(q.rows||[]).map(function(x){return x.title;});}catch(e){}
+  const P=(S.data.products||[]).map(function(x){return x.name+' ('+x.state+')';});
+  const M=S.data.master.counts;
+  const NL='\n';
+  return 'WORKS: '+P.join(', ')+NL+'MASTER: '+M.total+' tasks, '+M.run+' running, '+M.stuck+' stuck, '+M.open+' open.'+NL+'AGENTS: '+(agents.length?agents.map(function(a){return a.agent+' doing '+(a.work||'?')+' last seen '+a.ts;}).join('; '):'none reporting')+NL+'ACTIVE SHARE LINKS: '+shares+NL+'OPEN REQUESTS: '+(reqs.length?reqs.join(' | '):'none');
+}
+
 async function authKey(req){
   const k=String(req.headers['x-core-key']||'');
   if(!k)return null;
@@ -159,6 +202,16 @@ module.exports=async function(req,res){
     return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,counts:S.data.master.counts,works:S.data.master.works,agents:S.data.master.agents}),'application/json');
   }
 
+
+  if(p==='/api/brain'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const prov=[];
+    if(process.env.GEMINI_API_KEY)prov.push('gemini');
+    if(process.env.OPENROUTER_API_KEY)prov.push('openrouter');
+    if(process.env.POLLINATIONS_TOKEN)prov.push('pollinations');
+    return send(res,200,JSON.stringify({ok:true,configured:prov.length>0,providers:prov}),'application/json');
+  }
+
   if(p==='/apk/version.json'){
     const url=process.env.CORE_APK_URL||'';
     const body={version:process.env.CORE_APK_VERSION||null,url:url||null,size:null,available:!!url,minAndroid:5,min_android:5,notes:url?'':'App Studio is building the native app. Nothing to download yet.'};
@@ -240,8 +293,16 @@ module.exports=async function(req,res){
         await sql('insert into memos(words,decided) values($1,$2)',[q,'']);
         return send(res,200,JSON.stringify({ok:true,answer:'Noted.'}),'application/json');
       }
-      await sql('insert into requests(title,detail,kind) values($1,$2,$3)',[q.slice(0,120),q,'big']);
-      return send(res,200,JSON.stringify({ok:true,answer:'This is a big job. I sent it to the Master agent. You will see the result here.'}),'application/json');
+      const ctx=await context(S);
+      const sys='You are Zama Core, the owner personal system. Answer ONLY from the DATA below. If the answer is not in the data, say plainly that this data is not available yet. Never invent numbers, names or status. Keep it to 2 short sentences. Owner speaks Roman Hindi or English; reply in the same language he used.';
+      const ai=await aiAsk(sys,'DATA:\n'+ctx+'\n\nQUESTION: '+q);
+      if(ai)return send(res,200,JSON.stringify({ok:true,answer:ai,brain:'ai'}),'application/json');
+      const big=/banao|bana do|build|make|deploy|video|app\b/.test(low);
+      if(big){
+        await sql('insert into requests(title,detail,kind) values($1,$2,$3)',[q.slice(0,120),q,'big']);
+        return send(res,200,JSON.stringify({ok:true,answer:'This is a big job, so I sent it to the Master agent. You will see the result here.',brain:'rule'}),'application/json');
+      }
+      return send(res,200,JSON.stringify({ok:true,answer:'Abhi AI model set nahi hai, isliye main sirf apne data se bata sakta hoon. Ye hai:\n'+ctx,brain:'data'}),'application/json');
     }catch(e){return send(res,500,'{"ok":false,"answer":"Kuch gadbad hui, dobara try karo."}','application/json');}
   }
   if(p==='/api/requests'&&req.method==='GET'){
