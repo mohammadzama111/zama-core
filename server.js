@@ -2,12 +2,21 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('24evk5LwlF8tkShxI55Y3CXCTKlItmoo/4GqT/raVBc=','base64');
+const SHELL_KEY=Buffer.from('JtdeMDWRGNsQ7LFkS7bXBL+mGguLLk3w4Ddpo9LB2sA=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
 
 const DB=process.env.DATABASE_URL||'';
+const FLOW=require('./flow.js');
+let FLOW_TABLE=false;
+async function flowTable(){
+  if(FLOW_TABLE)return;
+  await sql('create table if not exists flows(id text primary key, rule jsonb not null, enabled boolean not null default true, last_run timestamptz, created timestamptz not null default now())',[]);
+  await sql('create table if not exists flow_runs(id text primary key, rule_id text, why text, action text, result text, ts timestamptz not null default now())',[]);
+  FLOW_TABLE=true;
+}
+
 async function sql(query,params){
   if(!DB)throw new Error('no db');
   const host=new URL(DB).host;
@@ -238,7 +247,7 @@ module.exports=async function(req,res){
     const ver=process.env.CORE_APK_VERSION||'1.0.0';
     const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
     const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
-    const body={version:ver,url:'https://'+req.headers.host+url,size:size,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
+    const body={version:ver,versionCode:parseInt(process.env.CORE_APK_VERSION_CODE||'1',10),package:process.env.CORE_APK_PACKAGE||'com.zama.core',size:size,sizeBytes:size,url:'https://'+req.headers.host+url,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
     return send(res,200,JSON.stringify(body),'application/json');
   }
   if(p==='/apk/zamacore-latest.apk'){
@@ -335,6 +344,89 @@ module.exports=async function(req,res){
     try{const j=await sql('select id,title,detail,kind,status,created from requests order by created asc limit 100',[]);
       return send(res,200,JSON.stringify({ok:true,requests:j.rows||[]}),'application/json');}
     catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+
+
+  // ---- Core Flow: jab ye ho to wo karo ----
+  if(p.indexOf('/api/flows')===0){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const dbReady=async function(){ try{ await flowTable(); return true; }catch(e){ return false; } };
+    if(p==='/api/flows'&&req.method==='GET'){
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      try{
+        const j=await sql('select id,rule,enabled,last_run,created from flows order by created desc limit 100',[]);
+        const rules=(j.rows||[]).map(function(r){return Object.assign({},r.rule||{},{id:r.id,enabled:r.enabled!==false,last_run:r.last_run,when:FLOW.describe(Object.assign({},r.rule||{},{id:r.id}))});});
+        return send(res,200,JSON.stringify({ok:true,rules:rules}),'application/json');
+      }catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/flows'&&req.method==='POST'){
+      const b=await readBody(req);
+      const rule={when_type:b.when_type,when_val:b.when_val||{},then_type:b.then_type,then_val:b.then_val||{},cooldown_min:b.cooldown_min};
+      const bad=FLOW.validRule(rule);
+      if(bad)return send(res,400,JSON.stringify({ok:false,error:bad}),'application/json');
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      const id='f_'+crypto.randomBytes(6).toString('hex');
+      try{
+        await sql('insert into flows(id,rule,enabled) values($1,$2::jsonb,true)',[id,JSON.stringify(rule)]);
+        return send(res,200,JSON.stringify({ok:true,id:id,when:FLOW.describe(Object.assign({},rule,{id:id}))}),'application/json');
+      }catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/flows/toggle'&&req.method==='POST'){
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      const b=await readBody(req);
+      const id=String(b.id||'').slice(0,40);
+      if(!id)return send(res,400,'{"ok":false,"error":"id"}','application/json');
+      try{ await sql('update flows set enabled=$2 where id=$1',[id,b.enabled!==false]); return send(res,200,'{"ok":true}','application/json'); }
+      catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/flows/delete'&&req.method==='POST'){
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      const b=await readBody(req);
+      const id=String(b.id||'').slice(0,40);
+      if(!id)return send(res,400,'{"ok":false,"error":"id"}','application/json');
+      try{ await sql('delete from flows where id=$1',[id]); return send(res,200,'{"ok":true}','application/json'); }
+      catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/flows/run'&&req.method==='POST'){
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      let rules=[],status=[],reports=[];
+      try{ const j=await sql('select id,rule,enabled,last_run from flows',[]); rules=(j.rows||[]).map(function(r){return Object.assign({},r.rule||{},{id:r.id,enabled:r.enabled!==false,last_run:r.last_run});}); }catch(e){}
+      try{ const j=await sql('select distinct on (name) name,status,ts from checks order by name, ts desc',[]); status=j.rows||[]; }catch(e){}
+      try{ const j=await sql('select distinct on (agent) agent,ts from reports order by agent, ts desc',[]); reports=j.rows||[]; }catch(e){}
+      const fired=FLOW.evaluate(rules,{status:status,reports:reports},Date.now());
+      const done=[];
+      for(const f of fired){
+        const rule=rules.find(function(r){return r.id===f.id;})||{};
+        const t=rule.then_val||{};
+        let result='note';
+        try{
+          if(f.then_type==='share'){
+            const tok=crypto.randomBytes(24).toString('base64url');
+            const sid='s_'+crypto.randomBytes(6).toString('hex');
+            const days=Math.max(1,Math.min(30,parseInt(t.days||'7',10)||7));
+            const exp=new Date(Date.now()+days*86400000).toISOString();
+            await sql('insert into shares(id,token_hash,work,level,recipient,expires) values($1,$2,$3,$4,$5,$6::timestamptz)',
+              [sid,sha(tok),String(t.name).slice(0,80),Math.max(1,Math.min(3,parseInt(t.level||'1',10)||1)),'flow',exp]);
+            result='share: https://'+req.headers.host+'/s/'+tok;
+          }else if(f.then_type==='request'){
+            const rid='q_'+crypto.randomBytes(6).toString('hex');
+            await sql('insert into requests(id,title,detail,kind,status) values($1,$2,$3,$4,$5)',
+              [rid,String(t.title).slice(0,120),String(t.detail||('Flow: '+f.why)).slice(0,400),'flow','open']);
+            result='request: '+String(t.title).slice(0,120);
+          }else if(f.then_type==='report'){
+            result='report: '+f.why;
+          }else{
+            result='note: '+String(t.text||'').slice(0,200);
+          }
+        }catch(e){ result='fail: '+(e&&e.message?e.message:'error'); }
+        try{ await sql('insert into flow_runs(id,rule_id,why,action,result) values($1,$2,$3,$4,$5)',
+          ['fr_'+crypto.randomBytes(6).toString('hex'),f.id,f.why,f.then_type,result]); }catch(e){}
+        try{ await sql('update flows set last_run=now() where id=$1',[f.id]); }catch(e){}
+        done.push({id:f.id,why:f.why,did:f.then_type,result:result});
+      }
+      return send(res,200,JSON.stringify({ok:true,checked:rules.length,fired:done}),'application/json');
+    }
+    return send(res,404,'{"ok":false}','application/json');
   }
 
   if(p==='/api/share'&&req.method==='POST'){
