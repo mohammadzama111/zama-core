@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET='fa199b543489262ef43fa1a40ca74a08738667afaf1d8810bad2a79e34cc406c';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('17h481Jmbwvx5yJAMOHm4EBEK8uMIS3DSL2nVV2+rEw=','base64');
+const SHELL_KEY=Buffer.from('H8uxLbQvgYTIq98sBMMOGywOfzPnU/Q276ZEs1Ct4kg=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
