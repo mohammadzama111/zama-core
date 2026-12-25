@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('nm3cwZt981GdbtSDrqJ5NGW2L9rOvWtVjdBFHlrqIU0=','base64');
+const SHELL_KEY=Buffer.from('G7HCIozl4/psZZhngSxJqLk//YQxRHEi8xBbihwKZyo=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -61,6 +61,7 @@ function valid(v){
   const a=Buffer.from(sig),b=Buffer.from(want);
   return a.length===b.length&&crypto.timingSafeEqual(a,b);
 }
+function sess(req){const c=cookies(req)[COOKIE];if(c)return c;const h=req.headers['x-core-session'];return h?String(h):'';}
 function cookies(req){const o={};(req.headers.cookie||'').split(';').forEach(p=>{const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim());});return o;}
 function readBody(req){return new Promise(res=>{
   if(req.body&&typeof req.body==='object')return res(req.body);
@@ -131,8 +132,73 @@ module.exports=async function(req,res){
     }catch(e){return html(res,410,sharePage(null),{});}
   }
 
+
+
+
+  if(p==='/api/session'&&req.method==='POST'){
+    if(blocked(ip))return send(res,429,'{"ok":false,"error":"too many"}','application/json');
+    const b=await readBody(req);
+    const pw=(b&&b.password)||'';
+    if(!pw||typeof pw!=='string'){noteFail(ip);return send(res,400,'{"ok":false,"error":"password"}','application/json');}
+    if(!(await hubOk(pw))){noteFail(ip);return send(res,401,'{"ok":false,"error":"wrong"}','application/json');}
+    tries.delete(ip);
+    const exp=Date.now()+MAXAGE*1000;
+    return send(res,200,JSON.stringify({ok:true,token:sign(exp),expires:exp}),'application/json');
+  }
+  if(p==='/api/works'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const c=await sql('select name,url,status,ms,ts from checks',[]);
+      const map={};(c.rows||[]).forEach(function(r){map[r.name]=r;});
+      const items=(S.data.products||[]).map(function(x){const k=map[x.name]||{};return {name:x.name,kind:x.kind,url:x.url,state:x.state,note:x.note,checked:x.checked,http:k.status||null,ms:k.ms||null,checkedAt:k.ts||null};});
+      return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,works:items,apks:S.data.apks||[]}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/master'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,counts:S.data.master.counts,works:S.data.master.works,agents:S.data.master.agents}),'application/json');
+  }
+
+  if(p==='/apk/version.json'){
+    const url=process.env.CORE_APK_URL||'';
+    const body={version:process.env.CORE_APK_VERSION||null,url:url||null,size:null,available:!!url,minAndroid:5,min_android:5,notes:url?'':'App Studio is building the native app. Nothing to download yet.'};
+    return send(res,200,JSON.stringify(body),'application/json');
+  }
+  if(p==='/apk/zamacore-latest.apk'){
+    const url=process.env.CORE_APK_URL||'';
+    if(url){res.statusCode=302;res.setHeader('location',url);res.setHeader('cache-control','no-store');return res.end();}
+    return html(res,200,'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zama Core app</title><style>body{background:#081712;color:#eef5f1;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}.c{max-width:360px}.b{width:56px;height:56px;border-radius:17px;background:#0f2b21;border:1px solid #1b3529;color:#e8c06a;font-weight:800;display:grid;place-items:center;margin:0 auto 16px;font-size:24px}h1{font-size:20px;margin:0 0 8px}p{color:#95ada2;font-size:14px}</style></head><body><div class="c"><div class="b">Z</div><h1>App jald aa raha hai</h1><p>Zama Core ka native app abhi ban raha hai. Taiyar hote hi yahi button se download ho jayega.</p></div></body></html>',{});
+  }
+
+  if(p==='/api/status'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const prev=await sql('select name,url,status,ms,ts from checks',[]);
+      const rows=prev.rows||[];
+      const newest=rows.reduce(function(a,x){const t=new Date(x.ts).getTime();return t>a?t:a;},0);
+      if(rows.length&&Date.now()-newest<10*60*1000){
+        return send(res,200,JSON.stringify({ok:true,cached:true,items:rows}),'application/json');
+      }
+      const targets=(S.data.products||[]).filter(function(x){return x.url;}).map(function(x){return {name:x.name,url:x.url};})
+        .concat((S.data.apks||[]).map(function(a){return {name:a.name,url:a.url};}));
+      const out=await Promise.all(targets.map(async function(t){
+        const t0=Date.now();
+        try{
+          const ac=new AbortController();const to=setTimeout(function(){ac.abort();},9000);
+          const r=await fetch(t.url,{method:'GET',headers:{'range':'bytes=0-0','user-agent':'ZamaCoreCheck/1'},redirect:'follow',signal:ac.signal});
+          clearTimeout(to);
+          return {name:t.name,url:t.url,status:r.status,ms:Date.now()-t0};
+        }catch(e){ return {name:t.name,url:t.url,status:0,ms:Date.now()-t0}; }
+      }));
+      for(const o of out){
+        await sql('insert into checks(name,url,status,ms,ts) values($1,$2,$3,$4,now()) on conflict (name) do update set url=$2,status=$3,ms=$4,ts=now()',[o.name,o.url,o.status,o.ms]);
+      }
+      return send(res,200,JSON.stringify({ok:true,cached:false,items:out}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+
   if(p==='/api/ask'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     const q=String(b.q||'').trim().slice(0,300);
     if(!q)return send(res,400,'{"ok":false}','application/json');
@@ -180,14 +246,14 @@ module.exports=async function(req,res){
   }
   if(p==='/api/requests'&&req.method==='GET'){
     const k=await authKey(req);
-    if(!(valid(cookies(req)[COOKIE])||can(k,'read')))return send(res,401,'{"ok":false}','application/json');
+    if(!(valid(sess(req))||can(k,'read')))return send(res,401,'{"ok":false}','application/json');
     try{const j=await sql('select id,title,detail,kind,status,created from requests order by created asc limit 100',[]);
       return send(res,200,JSON.stringify({ok:true,requests:j.rows||[]}),'application/json');}
     catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
 
   if(p==='/api/share'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     const work=String(b.work||'').slice(0,80);
     const level=Math.max(1,Math.min(3,parseInt(b.level||'1',10)||1));
@@ -203,14 +269,14 @@ module.exports=async function(req,res){
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/shares'&&req.method==='GET'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     try{
       const j=await sql('select s.id,s.work,s.level,s.recipient,s.created,s.expires,s.revoked,(select count(*) from share_views v where v.share_id=s.id) as views,(select max(ts) from share_views v where v.share_id=s.id) as last_view from shares s order by s.created desc limit 50',[]);
       return send(res,200,JSON.stringify({ok:true,shares:j.rows||[]}),'application/json');
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/share/revoke'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     try{await sql('update shares set revoked=true where id=$1',[String(b.id||'')]);
       return send(res,200,'{"ok":true}','application/json');}catch(e){return send(res,500,'{"ok":false}','application/json');}
@@ -231,7 +297,7 @@ module.exports=async function(req,res){
   }
   if(p==='/api/agents'){
     const k=await authKey(req);
-    const authed=valid(cookies(req)[COOKIE])||can(k,'read');
+    const authed=valid(sess(req))||can(k,'read');
     if(!authed)return send(res,401,'{"ok":false}','application/json');
     try{
       const j=await sql('select distinct on (agent) agent,work,now,done,stuck,ts from reports order by agent, ts desc',[]);
@@ -247,13 +313,13 @@ module.exports=async function(req,res){
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/keys'&&req.method==='GET'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     try{const j=await sql('select id,name,scope,created,last_used,revoked from keys order by created desc',[]);
       return send(res,200,JSON.stringify({ok:true,keys:j.rows||[]}),'application/json');}
     catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/keys'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     const name=String(b.name||'').slice(0,60), scope=String(b.scope||'report');
     if(!name)return send(res,400,'{"ok":false}','application/json');
@@ -265,14 +331,14 @@ module.exports=async function(req,res){
     catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/keys/revoke'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     try{await sql('update keys set revoked=true where id=$1',[String(b.id||'')]);
       return send(res,200,'{"ok":true}','application/json');}
     catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/say'&&req.method==='POST'){
-    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     try{await sql('insert into say(agent,body) values($1,$2)',[String(b.agent||'').slice(0,60),String(b.body||'').slice(0,800)]);
       return send(res,200,'{"ok":true}','application/json');}
@@ -321,7 +387,7 @@ module.exports=async function(req,res){
     res.setHeader('location','/login');
     return res.end();
   }
-  if(!valid(cookies(req)[COOKIE])){
+  if(!valid(sess(req))){
     if(p.startsWith('/api/'))return send(res,401,'{"ok":false}',{'content-type':'application/json'});
     res.statusCode=303;
     res.setHeader('location','/login?next='+encodeURIComponent(O+p));
