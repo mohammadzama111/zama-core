@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('nX7W0Fggea5bU16MvVm/ia+rOATeI4DBv1LVDhQIiOo=','base64');
+const SHELL_KEY=Buffer.from('nm3cwZt981GdbtSDrqJ5NGW2L9rOvWtVjdBFHlrqIU0=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -130,6 +130,62 @@ module.exports=async function(req,res){
       return html(res,200,sharePage({work:prod,level:row.level,expires:row.expires}),{});
     }catch(e){return html(res,410,sharePage(null),{});}
   }
+
+  if(p==='/api/ask'&&req.method==='POST'){
+    if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const q=String(b.q||'').trim().slice(0,300);
+    if(!q)return send(res,400,'{"ok":false}','application/json');
+    const low=q.toLowerCase();
+    const P=S.data.products||[];
+    const findWork=function(txt){
+      const t=txt.toLowerCase();
+      let best=null;
+      P.forEach(function(x){ const n=x.name.toLowerCase(); if(t.indexOf(n)>=0&&(!best||n.length>best.name.length))best=x; });
+      return best;
+    };
+    try{
+      if(low.indexOf('share')===0||low.indexOf('share ')>-1||low.indexOf('share karo')>=0){
+        const w=findWork(q);
+        if(!w)return send(res,200,JSON.stringify({ok:true,answer:'Which work? Say: share Zama City'}),'application/json');
+        const token=crypto.randomBytes(24).toString('base64url');
+        const id='s_'+crypto.randomBytes(6).toString('hex');
+        const exp=new Date(Date.now()+7*86400000).toISOString();
+        await sql('insert into shares(id,token_hash,work,level,recipient,expires) values($1,$2,$3,$4,$5,$6::timestamptz)',[id,sha(token),w.name,3,'',exp]);
+        const link='https://'+req.headers.host+'/s/'+token;
+        return send(res,200,JSON.stringify({ok:true,answer:'Share link for '+w.name+' (7 days): '+link,url:link}),'application/json');
+      }
+      if(low.indexOf('toota')>=0||low.indexOf('broken')>=0||low.indexOf('down')>=0||low.indexOf('fail')>=0){
+        const bad=P.filter(function(x){return x.state==='down';});
+        return send(res,200,JSON.stringify({ok:true,answer:bad.length?('Broken right now: '+bad.map(function(x){return x.name;}).join(', ')):'Nothing is marked broken.'}),'application/json');
+      }
+      if(low.indexOf('master')>=0||low.indexOf('kaam')>=0||low.indexOf('work left')>=0){
+        const c=S.data.master.counts;
+        return send(res,200,JSON.stringify({ok:true,answer:'Master: '+c.total+' tasks, '+c.run+' running, '+c.stuck+' stuck, '+c.open+' open.'}),'application/json');
+      }
+      if(low.indexOf('aaj')>=0||low.indexOf('status')>=0||low.indexOf('report')>=0||low.indexOf('hua')>=0){
+        const r=await sql('select distinct on (agent) agent,work,now,ts from reports order by agent, ts desc',[]);
+        const rows=r.rows||[];
+        const silent=rows.filter(function(x){return (Date.now()-new Date(x.ts).getTime())>6*3600000;});
+        const live=P.filter(function(x){return x.state==='live';}).length;
+        return send(res,200,JSON.stringify({ok:true,answer:live+' works live, '+P.length+' total. Agents reporting: '+rows.length+'. Silent over 6h: '+(silent.length?silent.map(function(x){return x.agent;}).join(', '):'none')+'.'}),'application/json');
+      }
+      if(low.indexOf('yaad rakho')>=0||low.indexOf('remember')>=0){
+        await sql('insert into memos(words,decided) values($1,$2)',[q,'']);
+        return send(res,200,JSON.stringify({ok:true,answer:'Noted.'}),'application/json');
+      }
+      await sql('insert into requests(title,detail,kind) values($1,$2,$3)',[q.slice(0,120),q,'big']);
+      return send(res,200,JSON.stringify({ok:true,answer:'This is a big job. I sent it to the Master agent. You will see the result here.'}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false,"answer":"Kuch gadbad hui, dobara try karo."}','application/json');}
+  }
+  if(p==='/api/requests'&&req.method==='GET'){
+    const k=await authKey(req);
+    if(!(valid(cookies(req)[COOKIE])||can(k,'read')))return send(res,401,'{"ok":false}','application/json');
+    try{const j=await sql('select id,title,detail,kind,status,created from requests order by created asc limit 100',[]);
+      return send(res,200,JSON.stringify({ok:true,requests:j.rows||[]}),'application/json');}
+    catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+
   if(p==='/api/share'&&req.method==='POST'){
     if(!valid(cookies(req)[COOKIE]))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
