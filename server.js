@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET='fa199b543489262ef43fa1a40ca74a08738667afaf1d8810bad2a79e34cc406c';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('r/Na1GaZmgEgl4i4ImUZFik7xtGwjBC01HtCYqF4vjc=','base64');
+const SHELL_KEY=Buffer.from('/zJoWuaNDmy3gOQTlxFPOK0qmwI4bcuVJdM9uGiLuio=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -82,7 +82,8 @@ module.exports=async function(req,res){
   const ip=String(req.headers['x-forwarded-for']||'x').split(',')[0].trim();
   const O=origin(req);
   const url=new URL(req.url,O);
-  const p=url.pathname;
+  const p0=url.pathname;
+  const p=(p0.indexOf('/r/')===0)?('/api/'+p0.slice(3)):p0;
   let S;try{S=await shell(req);}catch(e){return send(res,500,'shell load failed',{'content-type':'text/plain'});}
   if(p==='/healthz')return send(res,200,'ok',{'content-type':'text/plain'});
   if(p==='/api/core'){
