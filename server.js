@@ -312,11 +312,11 @@ const LAUNCH_EXTRA=[
  {id:'coreapp',name:'Zama Core app',cat:'Apps',apk:'https://zama-core.vercel.app/apk/zamacore-latest.apk',ver:'1.0.0',icon:'/icons/core.png'},
  {id:'studioapp',name:'Studio app',cat:'Apps',apk:'https://zama-studio-app.vercel.app/app/zama-studio-1.1.1.apk',ver:'1.1.1',icon:'/icons/studio.png'},
  {id:'osapp',name:'Zama OS app',cat:'Apps',apk:'https://zamaos.vercel.app/ZamaOS-1.5.apk',ver:'1.5',icon:'/icons/os.png'},
- {id:'caller',name:'Zama Caller',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
- {id:'zmaster',name:'Zama Master',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
- {id:'zedit',name:'Zama Edit',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
- {id:'kahani',name:'Kahani Ka Sabak',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
- {id:'reel',name:'Reel Maker Studio',cat:'Projects',note:'Site 14 Nov ko delete hui - abhi live nahi',state:'bad'}
+ {id:'caller',name:'Zama Caller',cat:'Apps',apk:'https://huggingface.co/datasets/husainilibrary/husaini-library-books/resolve/main/zama-caller-builds/ZamaCaller-2.2.apk',ver:'2.2',icon:'/icons/caller.png',note:'APK 2.2 - asli call par naam bolta hai ya nahi, ye abhi confirm nahi hua'},
+ {id:'zmaster',name:'Zama Master',cat:'Sites',url:'https://zama-work-hub.vercel.app/master.html',lock:true,note:'Do gate ke peeche: Core login + Work Hub password'},
+ {id:'zedit',name:'Zama Edit',cat:'Projects',note:'APK banti hai par abhi koi public link nahi - rebuild kar ke upload karna hai'},
+ {id:'kahani',name:'Kahani Ka Sabak',cat:'Channels',url:'https://www.youtube.com/@kahani_ka_sabak',note:'YouTube channel - roz 18:30 ek video'},
+ {id:'reel',name:'Reel Maker Studio',cat:'Projects',note:'Site 14 Nov 2026 ko delete hui. Code ka backup hai, live kuch nahi',state:'bad'}
 ];
 const PRODUCT_ICONS={'Zama OS':'/icons/zamaos.svg','Zama Studio':'/icons/studio.png','Jarvis':'https://jarvis-sigma-lac.vercel.app/icons/icon.svg','Husaini Library':'https://zama-shai-book-library.edgeone.app/images/icon-512.png','Zama City':'https://zamacity.vercel.app/icons/og.png','Zama Share':'https://zama-share.vercel.app/favicon.ico','Zama Assistant':'https://zama-assistant.vercel.app/icons/android-chrome-512x512.png','The Spice Table':'https://the-spice-table-theta.vercel.app/icons/cafe-512.png','Bio site':'https://mohammadzama111.github.io/1-zama-photo.jpg'};
 const CHANNEL_NOTES={'Ahkam Seekho':'YouTube + Instagram shorts','Islam Ki Tareekh':'YouTube animated series','The Moral Story AI':'Instagram reels','Zama Designs':'Account 4 Dec ko permanently disable hua'};
