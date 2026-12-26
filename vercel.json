@@ -33,7 +33,7 @@
       "destination": "/zamacore-latest.apk"
     },
     {
-      "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk).*)",
+      "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
       "destination": "/api/app"
     }
   ],

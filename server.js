@@ -302,6 +302,44 @@ async function runAuto(id,S){
   if(id==='daily_report')return runDailyReport(S);
   throw new Error('unknown automation');
 }
+const LAUNCH_EXTRA=[
+ {id:'street',name:'Street Empire',cat:'Games',url:'https://street-empire.vercel.app',icon:'https://cdn.streetempire.xyz/logo.webp'},
+ {id:'directdl',name:'Direct DL',cat:'Sites',url:'https://zama-direct-dl.onrender.com'},
+ {id:'archive',name:'Zama Archive',cat:'Sites',url:'https://zama-archive.vercel.app'},
+ {id:'badmaash',name:'Badmaash Games',cat:'Games',url:'https://badmaash-games.vercel.app'},
+ {id:'ustad',name:'Ustad-e-Sheri',cat:'Sites',url:'https://ustad-e-sheri.vercel.app',icon:'https://ustad-e-shayari.vercel.app/og.png'},
+ {id:'tools',name:'Zama Tools',cat:'Tools',url:'https://mohammadzama111.github.io/zama-tools/',icon:'https://mohammadzama111.github.io/zama-tools/icon-512.png'},
+ {id:'coreapp',name:'Zama Core app',cat:'Apps',apk:'https://zama-core.vercel.app/apk/zamacore-latest.apk',ver:'1.0.0',icon:'/icons/core.png'},
+ {id:'studioapp',name:'Studio app',cat:'Apps',apk:'https://zama-studio-app.vercel.app/app/zama-studio-1.1.1.apk',ver:'1.1.1',icon:'/icons/studio.png'},
+ {id:'osapp',name:'Zama OS app',cat:'Apps',apk:'https://zamaos.vercel.app/ZamaOS-1.5.apk',ver:'1.5',icon:'/icons/os.png'},
+ {id:'caller',name:'Zama Caller',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
+ {id:'zmaster',name:'Zama Master',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
+ {id:'zedit',name:'Zama Edit',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
+ {id:'kahani',name:'Kahani Ka Sabak',cat:'Projects',note:'Site/APK abhi live nahi - ban raha hai'},
+ {id:'reel',name:'Reel Maker Studio',cat:'Projects',note:'Site 14 Nov ko delete hui - abhi live nahi',state:'bad'}
+];
+const PRODUCT_ICONS={'Zama OS':'/icons/zamaos.svg','Zama Studio':'/icons/studio.png','Jarvis':'https://jarvis-sigma-lac.vercel.app/icons/icon.svg','Husaini Library':'https://zama-shai-book-library.edgeone.app/images/icon-512.png','Zama City':'https://zamacity.vercel.app/icons/og.png','Zama Share':'https://zama-share.vercel.app/favicon.ico','Zama Assistant':'https://zama-assistant.vercel.app/icons/android-chrome-512x512.png','The Spice Table':'https://the-spice-table-theta.vercel.app/icons/cafe-512.png','Bio site':'https://mohammadzama111.github.io/1-zama-photo.jpg'};
+const CHANNEL_NOTES={'Ahkam Seekho':'YouTube + Instagram shorts','Islam Ki Tareekh':'YouTube animated series','The Moral Story AI':'Instagram reels','Zama Designs':'Account 4 Dec ko permanently disable hua'};
+let LAUNCH_CACHE=null,LAUNCH_AT=0;
+async function launcherAll(S,force){
+  if(!force&&LAUNCH_CACHE&&Date.now()-LAUNCH_AT<60000)return LAUNCH_CACHE;
+  const items=[];
+  (S.data.products||[]).forEach(p=>{
+    const gated=p.state==='password';
+    items.push({id:'p_'+p.name.toLowerCase().replace(/[^a-z0-9]+/g,''),name:p.name,cat:/game/i.test(p.kind||'')?'Games':'Sites',url:p.url,icon:PRODUCT_ICONS[p.name]||'',lock:gated,note:p.note||''});
+  });
+  LAUNCH_EXTRA.forEach(e=>items.push(Object.assign({},e)));
+  (S.data.channels||[]).forEach(c=>items.push({id:'c_'+c.name.toLowerCase().replace(/[^a-z0-9]+/g,''),name:c.name,cat:'Channels',note:CHANNEL_NOTES[c.name]||c.note||'',state:(c.name==='Zama Designs'?'bad':(c.state==='chal raha'?'ok':'wait'))}));
+  await Promise.all(items.filter(i=>i.url).map(async i=>{
+    const r=await siteCheck(i.url);
+    i.http=r.http;i.ms=r.ms;
+    if(!i.state)i.state=(r.http===200?'ok':(r.http>=300&&r.http<400?'wait':((r.http===401||r.http===403)?'ok':'bad')));
+    if(r.http===401||r.http===403)i.lock=true;
+  }));
+  items.forEach(i=>{if(!i.state)i.state=i.apk?'ok':'wait';});
+  LAUNCH_CACHE=items;LAUNCH_AT=Date.now();
+  return items;
+}
 module.exports=async function(req,res){
   const ip=String(req.headers['x-forwarded-for']||'x').split(',')[0].trim();
   const O=origin(req);
@@ -388,6 +426,14 @@ module.exports=async function(req,res){
       const w=await autoSave(id,'ok',JSON.stringify(r));
       return send(res,200,JSON.stringify({ok:true,id,stored:w,result:r}),'application/json');
     }catch(e){await autoSave(id,'fail',JSON.stringify({error:e.message}));return send(res,500,JSON.stringify({ok:false,error:e.message}),'application/json');}
+  }
+  if(p==='/api/launcher'&&req.method==='GET'){
+    if(!valid(sess(req))&&!validMaster(mCookie(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const items=await launcherAll(S,url.searchParams.get('f')==='1');
+      const c={};items.forEach(i=>{c[i.state]=(c[i.state]||0)+1;});
+      return send(res,200,JSON.stringify({ok:true,at:new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),count:items.length,states:c,items:items}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/tools'&&req.method==='GET'){
     if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
