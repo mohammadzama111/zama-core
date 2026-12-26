@@ -451,7 +451,7 @@ module.exports=async function(req,res){
       const lim=Math.min(100,Math.max(1,parseInt(url.searchParams.get('limit')||'40',10)||40));
       let list=all;
       if(q)list=all.filter(t=>t.name.toLowerCase().indexOf(q)>=0||t.slug.indexOf(q)>=0||t.desc.toLowerCase().indexOf(q)>=0);
-      const page=list.slice(off,off+lim).map(t=>Object.assign({},t,{url:'https://mohammadzama111.github.io/zama-tools/#/tools/'+encodeURIComponent(t.slug)}));
+      const page=list.slice(off,off+lim).map(t=>Object.assign({},t,{url:'https://mohammadzama111.github.io/zama-tools/#/auto/'+encodeURIComponent(t.slug)}));
       return send(res,200,JSON.stringify({ok:true,total:list.length,all:all.length,offset:off,count:page.length,tools:page}),'application/json');
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
