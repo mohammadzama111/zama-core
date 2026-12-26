@@ -304,7 +304,7 @@ async function runAuto(id,S){
 }
 const LAUNCH_EXTRA=[
  {id:'street',name:'Street Empire',cat:'Games',url:'https://street-empire.vercel.app',icon:'https://cdn.streetempire.xyz/logo.webp'},
- {id:'directdl',name:'Direct DL',cat:'Sites',url:'https://zama-direct-dl.onrender.com'},
+ {id:'directdl',name:'MZ Player',cat:'Sites',url:'https://zama-direct-dl.onrender.com',note:'MZ Player - video download. Package wahi com.zama.directdl, naam ab MZ Player hai'},
  {id:'archive',name:'Zama Archive',cat:'Sites',url:'https://zama-archive.vercel.app'},
  {id:'badmaash',name:'Badmaash Games',cat:'Games',url:'https://badmaash-games.vercel.app'},
  {id:'ustad',name:'Ustad-e-Sheri',cat:'Sites',url:'https://ustad-e-sheri.vercel.app',icon:'https://ustad-e-shayari.vercel.app/og.png'},
