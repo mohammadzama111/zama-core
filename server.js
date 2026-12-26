@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('ZcsFdZJAphzJR4AU5miUeYaeDnvBzjszyM61EaUiD+c=','base64');
+const SHELL_KEY=Buffer.from('R/HzNfHdcD7QzurZZXvI6ngONkTsZHraVuT8+D7ZSXQ=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -491,10 +491,12 @@ module.exports=async function(req,res){
               [sid,sha(tok),String(t.name).slice(0,80),Math.max(1,Math.min(3,parseInt(t.level||'1',10)||1)),'flow',exp]);
             result='share: https://'+req.headers.host+'/s/'+tok;
           }else if(f.then_type==='request'){
-            const rid='q_'+crypto.randomBytes(6).toString('hex');
-            await sql('insert into requests(id,title,detail,kind,status) values($1,$2,$3,$4,$5)',
-              [rid,String(t.title).slice(0,120),String(t.detail||('Flow: '+f.why)).slice(0,400),'flow','open']);
-            result='request: '+String(t.title).slice(0,120);
+            const title=String(t.title).slice(0,120);
+            const detail=String(t.detail||('Flow: '+f.why+' - '+title)).slice(0,400);
+            // requests table: id/status khud ban jaate hain; kind ka allowed set chhota hai.
+            try{ await sql('insert into requests(title,detail,kind) values($1,$2,$3)',[title,detail,'flow']); }
+            catch(e1){ await sql('insert into requests(title,detail,kind) values($1,$2,$3)',[title,detail,'big']); }
+            result='request: '+title;
           }else if(f.then_type==='report'){
             result='report: '+f.why;
           }else{
