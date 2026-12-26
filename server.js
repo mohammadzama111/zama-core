@@ -104,11 +104,19 @@ async function shell(req){
   const r=await fetch(base+'/shell.enc',{cache:'no-store'});
   if(!r.ok)throw new Error('shell '+r.status);
   const box=await r.json();
-  const d=crypto.createDecipheriv('aes-256-gcm',SHELL_KEY,Buffer.from(box.iv,'base64'));
-  d.setAuthTag(Buffer.from(box.ct,'base64').slice(-16));
-  const pt=Buffer.concat([d.update(Buffer.from(box.ct,'base64').slice(0,-16)),d.final()]);
-  SHELL=JSON.parse(pt.toString('utf8'));
-  return SHELL;
+  const keys=[SHELL_KEY];
+  if(process.env.SHELL_KEY_OLD)keys.push(Buffer.from(process.env.SHELL_KEY_OLD,'base64'));
+  let last=null;
+  for(const k of keys){
+    try{
+      const d=crypto.createDecipheriv('aes-256-gcm',k,Buffer.from(box.iv,'base64'));
+      d.setAuthTag(Buffer.from(box.ct,'base64').slice(-16));
+      const pt=Buffer.concat([d.update(Buffer.from(box.ct,'base64').slice(0,-16)),d.final()]);
+      SHELL=JSON.parse(pt.toString('utf8'));
+      return SHELL;
+    }catch(e){ last=e; }
+  }
+  throw last||new Error('shell key');
 }
 function sign(exp){return exp+'.'+crypto.createHmac('sha256',SECRET).update(String(exp)).digest('base64url');}
 function valid(v){
