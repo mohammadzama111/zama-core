@@ -7,6 +7,21 @@ const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
 
+const MASTER_TOKEN=process.env.MASTER_TOKEN||'';
+const MASTER_MAXAGE=60*60*24*180;
+function mSig(exp){return exp+'.'+crypto.createHmac('sha256',SECRET).update('master|'+MASTER_TOKEN+'|'+exp).digest('base64url');}
+function mCookie(req){const c=req.headers.cookie||'';const m=c.match(/(?:^|;\s*)zc_master=([^;]+)/);return m?decodeURIComponent(m[1]):'';}
+function validMaster(v){
+  if(!MASTER_TOKEN||!v)return false;
+  const i=v.indexOf('.');if(i<1)return false;
+  const exp=v.slice(0,i),sig=v.slice(i+1);
+  if(!(Number(exp)>Date.now()))return false;
+  const want=crypto.createHmac('sha256',SECRET).update('master|'+MASTER_TOKEN+'|'+exp).digest('base64url');
+  const a=Buffer.from(sig),b=Buffer.from(want);
+  return a.length===b.length&&crypto.timingSafeEqual(a,b);
+}
+const MASTER_ONLY_JS='<script>(function(){try{TAB="master";renderNav();render();var n=document.querySelectorAll("[data-tab]");for(var i=0;i<n.length;i++){if(n[i].dataset.tab!=="master"){n[i].style.display="none";}}}catch(e){}})();</script>';
+
 const DB=process.env.DATABASE_URL||'';
 let CATS=null;
 const FLOW=require('./flow.js');
@@ -104,12 +119,19 @@ async function shell(req){
   const r=await fetch(base+'/shell.enc',{cache:'no-store'});
   if(!r.ok)throw new Error('shell '+r.status);
   const box=await r.json();
-  if(!SHELL_KEY||!SHELL_KEY.length)throw new Error('SHELL_KEY missing');
-  const d=crypto.createDecipheriv('aes-256-gcm',SHELL_KEY,Buffer.from(box.iv,'base64'));
-  d.setAuthTag(Buffer.from(box.ct,'base64').slice(-16));
-  const pt=Buffer.concat([d.update(Buffer.from(box.ct,'base64').slice(0,-16)),d.final()]);
-  SHELL=JSON.parse(pt.toString('utf8'));
-  return SHELL;
+  const keys=[SHELL_KEY];
+  if(process.env.SHELL_KEY_OLD)keys.push(Buffer.from(process.env.SHELL_KEY_OLD,'base64'));
+  let last=null;
+  for(const k of keys){
+    try{
+      const d=crypto.createDecipheriv('aes-256-gcm',k,Buffer.from(box.iv,'base64'));
+      d.setAuthTag(Buffer.from(box.ct,'base64').slice(-16));
+      const pt=Buffer.concat([d.update(Buffer.from(box.ct,'base64').slice(0,-16)),d.final()]);
+      SHELL=JSON.parse(pt.toString('utf8'));
+      return SHELL;
+    }catch(e){ last=e; }
+  }
+  throw last||new Error('shell key');
 }
 function sign(exp){return exp+'.'+crypto.createHmac('sha256',SECRET).update(String(exp)).digest('base64url');}
 function valid(v){
@@ -215,7 +237,7 @@ module.exports=async function(req,res){
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
   if(p==='/api/master'&&req.method==='GET'){
-    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    if(!valid(sess(req))&&!validMaster(mCookie(req)))return send(res,401,'{"ok":false}','application/json');
     return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,counts:S.data.master.counts,works:S.data.master.works,agents:S.data.master.agents}),'application/json');
   }
 
@@ -625,7 +647,7 @@ module.exports=async function(req,res){
 
   if(p==='/login'&&req.method==='GET'){
     const err=url.searchParams.get('e')==='1'?'Password galat hai.':'';
-    return html(res,200,S.login.replace('__ERR__',err));
+    return html(res,200,S.login.replace('__ERR__',err).replace('</body>','<p style="margin-top:18px;font-size:13px;opacity:.7">Personal link kisi ko share na karein. Link jiske paas pahuncha, use Master list dikh sakti hai.</p></body>'));
   }
   if(p==='/login'&&req.method==='POST'){
     if(blocked(ip))return html(res,429,S.login.replace('__ERR__','Bahut zyada koshish. 10 minute baad try karo.'));
@@ -658,7 +680,28 @@ module.exports=async function(req,res){
     res.setHeader('location','/login');
     return res.end();
   }
+  if(p.indexOf('/m/')===0){
+    const tok=decodeURIComponent(p.slice(3));
+    const a=Buffer.from(tok),b=Buffer.from(MASTER_TOKEN||'-');
+    if(!MASTER_TOKEN||!(a.length===b.length&&crypto.timingSafeEqual(a,b))){
+      return html(res,401,'<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><div style="font-family:system-ui;padding:32px"><h1>Link kaam nahi kar raha</h1><p>Ye link purana ho gaya hai. Naya link maango.</p></div>',{});
+    }
+    const exp=Date.now()+MASTER_MAXAGE*1000;
+    res.statusCode=303;
+    res.setHeader('set-cookie','zc_master='+encodeURIComponent(mSig(exp))+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+MASTER_MAXAGE);
+    res.setHeader('location','/master');
+    res.setHeader('cache-control','no-store');
+    return res.end();
+  }
   if(!valid(sess(req))){
+    if(validMaster(mCookie(req))){
+      if(p.startsWith('/api/'))return send(res,401,'{"ok":false}','application/json');
+      if(p==='/master')return html(res,200,S.app.replace('</body>',MASTER_ONLY_JS+'</body>'));
+      res.statusCode=303;
+      res.setHeader('location','/master');
+      res.setHeader('cache-control','no-store');
+      return res.end();
+    }
     if(p.startsWith('/api/'))return send(res,401,'{"ok":false}',{'content-type':'application/json'});
     res.statusCode=303;
     res.setHeader('location','/login?next='+encodeURIComponent(O+p));
