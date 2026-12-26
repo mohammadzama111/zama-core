@@ -2,7 +2,7 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('2Ht3l756ERKK80IesU0WpA0JTJUDWdihVHw6xNjws+0=','base64');
+const SHELL_KEY=Buffer.from('jHiUghREMn8T8MjePlFMRGbYHc5nZkodzuIkjVxdCOA=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
@@ -427,6 +427,15 @@ module.exports=async function(req,res){
       catch(e){ return send(res,500,'{"ok":false}','application/json'); }
     }
     return send(res,404,'{"ok":false}','application/json');
+  }
+
+  if(p==='/api/requests/delete'&&req.method==='POST'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const id=String(b.id||'').slice(0,40);
+    if(!id)return send(res,400,'{"ok":false,"error":"id"}','application/json');
+    try{ await sql('delete from requests where id=$1',[id]); return send(res,200,'{"ok":true}','application/json'); }
+    catch(e){ return send(res,500,'{"ok":false}','application/json'); }
   }
 
   // ---- Core Flow: jab ye ho to wo karo ----
