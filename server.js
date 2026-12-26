@@ -92,10 +92,18 @@ async function context(S){
   return 'WORKS: '+P.join(', ')+NL+'MASTER: '+M.total+' tasks, '+M.run+' running, '+M.stuck+' stuck, '+M.open+' open.'+NL+'AGENTS: '+(agents.length?agents.map(function(a){return a.agent+' doing '+(a.work||'?')+' last seen '+a.ts;}).join('; '):'none reporting')+NL+'ACTIVE SHARE LINKS: '+shares+NL+'OPEN REQUESTS: '+(reqs.length?reqs.join(' | '):'none');
 }
 
+function sameKey(a,b){
+  const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));
+  return x.length>0&&x.length===y.length&&crypto.timingSafeEqual(x,y);
+}
 async function authKey(req){
   const k=String(req.headers['x-core-key']||'');
   if(!k)return null;
   if(k===CORE_KEY)return {name:'admin',scope:'admin',id:'admin'};
+  /* Jarvis ki awaaz ke liye ek padhne wali key, env me (CORE_READ_KEY). Scope 'read' hi hai -
+     likhne wala koi kaam isse nahi hota. DB ki keys table waisi hi chalti hai. */
+  const rk=String(process.env.CORE_READ_KEY||'');
+  if(rk&&sameKey(k,rk))return {name:'jarvis-voice',scope:'read',id:'env:jarvis-voice'};
   try{
     const j=await sql('select id,name,scope from keys where hash=$1 and revoked=false limit 1',[sha(k)]);
     if(!j.rows||!j.rows.length)return null;
@@ -545,7 +553,9 @@ module.exports=async function(req,res){
     const ver=process.env.CORE_APK_VERSION||'1.0.0';
     const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
     const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
-    const body={version:ver,versionCode:parseInt(process.env.CORE_APK_VERSION_CODE||'1',10),package:process.env.CORE_APK_PACKAGE||'com.zama.core',size:size,sizeBytes:size,url:'https://'+req.headers.host+url,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
+    const abs='https://'+req.headers.host+url;
+    /* apkUrl aur url dono: purane apps sirf url padhte hain, naye apkUrl - dono ek hi file par jate hain. */
+    const body={version:ver,versionCode:parseInt(process.env.CORE_APK_VERSION_CODE||'1',10),package:process.env.CORE_APK_PACKAGE||'com.zama.core',size:size,sizeBytes:size,url:abs,apkUrl:abs,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
     return send(res,200,JSON.stringify(body),'application/json');
   }
   if(p==='/apk/zamacore-latest.apk'){
@@ -582,7 +592,9 @@ module.exports=async function(req,res){
   }
 
   if(p==='/api/ask'&&req.method==='POST'){
-    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    /* Do raaste, dono apne: browser session (owner) aur read-scope key (Jarvis ki awaaz,
+       key server par rehti hai). Purana session raasta waisa hi hai - kuch toota nahi. */
+    if(!(valid(sess(req))||can(await authKey(req),'read')))return send(res,401,'{"ok":false}','application/json');
     const b=await readBody(req);
     const q=String(b.q||'').trim().slice(0,300);
     if(!q)return send(res,400,'{"ok":false}','application/json');
