@@ -2,14 +2,21 @@
 const crypto=require('crypto');
 const SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
 const CORE_KEY='607ad57ef24550f931e8bf2f2cb0c3b924f18f81da5263f5';
-const SHELL_KEY=Buffer.from('JtdeMDWRGNsQ7LFkS7bXBL+mGguLLk3w4Ddpo9LB2sA=','base64');
+const SHELL_KEY=Buffer.from('ZcsFdZJAphzJR4AU5miUeYaeDnvBzjszyM61EaUiD+c=','base64');
 const SITES=['zama-work-hub.vercel.app','zama-studio.vercel.app','zamaos.vercel.app','jarvis-sigma-lac.vercel.app'];
 const HUB_AUTH=process.env.CORE_HUB_AUTH||'https://zama-work-hub.vercel.app/api/hub';
 const COOKIE='zc', MAXAGE=60*60*24*30;
 
 const DB=process.env.DATABASE_URL||'';
+let CATS=null;
 const FLOW=require('./flow.js');
 let FLOW_TABLE=false;
+let STUDIO_TABLE=false;
+async function studioTable(){
+  if(STUDIO_TABLE)return;
+  await sql('create table if not exists studio(id text primary key, kind text not null, prompt text not null, url text not null, seed int, created timestamptz not null default now())',[]);
+  STUDIO_TABLE=true;
+}
 async function flowTable(){
   if(FLOW_TABLE)return;
   await sql('create table if not exists flows(id text primary key, rule jsonb not null, enabled boolean not null default true, last_run timestamptz, created timestamptz not null default now())',[]);
@@ -218,18 +225,47 @@ module.exports=async function(req,res){
     const LIB_URL=process.env.LIB_SUPABASE_URL||'https://ruwtcyjaqwujtlncpure.supabase.co';
     const LIB_KEY=process.env.LIB_SUPABASE_KEY||'sb_publishable_wdMlDUIT0jzJImPlyexzbQ_kA5eSP49';
     const q=String(url.searchParams.get('q')||'').trim().slice(0,80);
+    const cat=String(url.searchParams.get('cat')||'').trim().slice(0,40);
     const lim=Math.min(40,Math.max(1,parseInt(url.searchParams.get('limit')||'20',10)||20));
+    const off=Math.max(0,parseInt(url.searchParams.get('offset')||'0',10)||0);
+    const H={apikey:LIB_KEY,authorization:'Bearer '+LIB_KEY};
+    if(url.searchParams.get('cats')){
+      try{
+        const now=Date.now();
+        if(CATS&&now-CATS.ts<600000)return send(res,200,JSON.stringify({ok:true,cats:CATS.list}),'application/json');
+        const r=await fetch(LIB_URL+'/rest/v1/books?select=category&limit=1000',{headers:H});
+        if(!r.ok)throw new Error('lib '+r.status);
+        const rows=await r.json();
+        const names=Array.from(new Set(rows.map(function(x){return String(x.category||'').trim()||'Other';})));
+        const counted=await Promise.all(names.map(async function(nm){
+          try{
+            const q=await fetch(LIB_URL+'/rest/v1/books?select=id&limit=1&category=eq.'+encodeURIComponent(nm),{headers:Object.assign({prefer:'count=exact'},H)});
+            const cr=q.headers.get('content-range')||'';
+            const t=cr.split('/')[1];
+            return {name:nm,n:(t&&/^\d+$/.test(t))?parseInt(t,10):0};
+          }catch(e){return {name:nm,n:0};}
+        }));
+        const list=counted.sort(function(a,b){return b.n-a.n;});
+        CATS={ts:now,list:list};
+        return send(res,200,JSON.stringify({ok:true,cats:list}),'application/json');
+      }catch(e){return send(res,500,'{"ok":false}','application/json');}
+    }
     const cols='id,title,author,category,description,file_url';
-    let qs='/rest/v1/books?select='+cols+'&limit='+lim+'&order=title.asc';
+    let qs='/rest/v1/books?select='+cols+'&limit='+lim+'&offset='+off+'&order=title.asc';
+    if(cat)qs+='&category=eq.'+encodeURIComponent(cat);
     if(q){
       const safe=q.replace(/[(),*]/g,' ').trim();
       qs+='&or=(title.ilike.*'+encodeURIComponent(safe)+'*,author.ilike.*'+encodeURIComponent(safe)+'*)';
     }
     try{
-      const r=await fetch(LIB_URL+qs,{headers:{apikey:LIB_KEY,authorization:'Bearer '+LIB_KEY}});
+      const r=await fetch(LIB_URL+qs,{headers:Object.assign({prefer:'count=exact'},H)});
       if(!r.ok)throw new Error('lib '+r.status);
       const rows=await r.json();
-      return send(res,200,JSON.stringify({ok:true,q:q,count:rows.length,books:rows}),'application/json');
+      let total=rows.length;
+      const cr=r.headers.get('content-range')||'';
+      const sl=cr.split('/')[1];
+      if(sl&&/^\d+$/.test(sl))total=parseInt(sl,10);
+      return send(res,200,JSON.stringify({ok:true,q:q,cat:cat,count:rows.length,total:total,offset:off,books:rows}),'application/json');
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
 
@@ -346,6 +382,52 @@ module.exports=async function(req,res){
     catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
 
+
+
+  // ---- Core Studio: poster, thumbnail, cover, quote card ----
+  if(p.indexOf('/api/studio')===0){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const dbReady=async function(){ try{ await studioTable(); return true; }catch(e){ return false; } };
+    const TPL={
+      poster:{w:768,h:1024,style:'poster design, bold urdu typography, clean layout, gold and deep green, islamic geometric pattern, high detail'},
+      thumb:{w:1280,h:720,style:'youtube thumbnail, big bold text space, high contrast, dramatic lighting, eye catching'},
+      cover:{w:720,h:1280,style:'instagram reel cover, vertical, minimal, bold title space, soft gradient'},
+      quote:{w:1080,h:1080,style:'quote card, calm background, elegant frame, space for urdu text, subtle texture'}
+    };
+    if(p==='/api/studio'&&req.method==='GET'){
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      try{ const j=await sql('select id,kind,prompt,url,created from studio order by created desc limit 40',[]);
+        return send(res,200,JSON.stringify({ok:true,items:j.rows||[],kinds:Object.keys(TPL)}),'application/json');
+      }catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/studio'&&req.method==='POST'){
+      const b=await readBody(req);
+      const kind=String(b.kind||'poster');
+      const t=TPL[kind];
+      if(!t)return send(res,400,'{"ok":false,"error":"kind poster/thumb/cover/quote"}','application/json');
+      const text=String(b.text||'').trim().slice(0,180);
+      if(!text)return send(res,400,'{"ok":false,"error":"text chahiye"}','application/json');
+      const extra=String(b.extra||'').trim().slice(0,120);
+      const prompt=text+(extra?', '+extra:'')+', '+t.style;
+      const seed=Math.floor(Math.random()*1000000);
+      const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width='+t.w+'&height='+t.h+'&nologo=true&seed='+seed;
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      const id='st_'+crypto.randomBytes(6).toString('hex');
+      try{
+        await sql('insert into studio(id,kind,prompt,url,seed) values($1,$2,$3,$4,$5)',[id,kind,prompt,url,seed]);
+        return send(res,200,JSON.stringify({ok:true,id:id,kind:kind,url:url,w:t.w,h:t.h}),'application/json');
+      }catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    if(p==='/api/studio/delete'&&req.method==='POST'){
+      const b=await readBody(req);
+      const id=String(b.id||'').slice(0,40);
+      if(!id)return send(res,400,'{"ok":false,"error":"id"}','application/json');
+      if(!(await dbReady()))return send(res,500,'{"ok":false,"error":"db"}','application/json');
+      try{ await sql('delete from studio where id=$1',[id]); return send(res,200,'{"ok":true}','application/json'); }
+      catch(e){ return send(res,500,'{"ok":false}','application/json'); }
+    }
+    return send(res,404,'{"ok":false}','application/json');
+  }
 
   // ---- Core Flow: jab ye ho to wo karo ----
   if(p.indexOf('/api/flows')===0){
