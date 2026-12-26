@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/cron",
+      "destination": "/api/app"
+    },
+    {
       "source": "/api/core",
       "destination": "/api/app"
     },
@@ -58,6 +62,12 @@
       "source": "/flow.js",
       "destination": "/404",
       "permanent": false
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 3 * * *"
     }
   ]
 }

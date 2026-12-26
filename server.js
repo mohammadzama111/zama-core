@@ -179,6 +179,129 @@ function sharePage(x){
 }
 
 function html(res,code,body,extra){send(res,code,body,Object.assign({'content-type':'text/html; charset=utf-8'},extra||{}));}
+let DOORS_CACHE=null,DOORS_AT=0;
+async function siteCheck(url){
+  const t=Date.now();
+  try{
+    const ac=new AbortController();const to=setTimeout(()=>ac.abort(),6000);
+    const r=await fetch(url,{method:'GET',redirect:'manual',signal:ac.signal,cache:'no-store',headers:{'user-agent':'zama-core-status'}});
+    clearTimeout(to);
+    return {http:r.status,ms:Date.now()-t};
+  }catch(e){return {http:0,ms:Date.now()-t};}
+}
+function siteState(h){
+  if(h===200)return 'khula';
+  if([301,302,303,307,308].indexOf(h)>=0)return 'gate';
+  if(h===401||h===403)return 'password';
+  return 'down';
+}
+async function doorsLive(S,force){
+  if(!force&&DOORS_CACHE&&Date.now()-DOORS_AT<60000)return DOORS_CACHE;
+  const list=(S.data.gates||[]).map(g=>({name:g.name,host:g.host,url:'https://'+g.host,note:g.note||''}));
+  const out=await Promise.all(list.map(async d=>{
+    const r=await siteCheck(d.url);
+    const st=siteState(r.http);
+    const gated=(st==='password'||st==='gate');
+    const loginUrl=gated?('/login?next='+encodeURIComponent(d.url+'/')):'';
+    return Object.assign({},d,{state:st,http:r.http,ms:r.ms,loginUrl:loginUrl,checkedAt:new Date().toISOString()});
+  }));
+  DOORS_CACHE=out;DOORS_AT=Date.now();
+  return out;
+}
+let LOCAL_SETTINGS=null;
+async function settingsAll(){
+  try{
+    await sql('create table if not exists settings(k text primary key, v text)',[]);
+    const j=await sql('select k,v from settings',[]);
+    const o={};(j.rows||[]).forEach(r=>{o[r.k]=r.v;});
+    return o;
+  }catch(e){
+    if(!LOCAL_SETTINGS){try{LOCAL_SETTINGS=JSON.parse(require('fs').readFileSync('/tmp/zama-settings.json','utf8'));}catch(_){LOCAL_SETTINGS={};}}
+    return LOCAL_SETTINGS;
+  }
+}
+async function settingsPut(k,v){
+  try{
+    await sql('create table if not exists settings(k text primary key, v text)',[]);
+    await sql('insert into settings(k,v) values($1,$2) on conflict (k) do update set v=$2',[k,v]);
+    return 'db';
+  }catch(e){
+    const o=await settingsAll();o[k]=v;LOCAL_SETTINGS=o;
+    try{require('fs').writeFileSync('/tmp/zama-settings.json',JSON.stringify(o));}catch(_){}
+    return 'local';
+  }
+}
+let TOOLS_CACHE=null,TOOLS_AT=0;
+async function toolsAll(){
+  if(TOOLS_CACHE&&Date.now()-TOOLS_AT<600000)return TOOLS_CACHE;
+  const r=await fetch('https://zamaos.vercel.app/tools.json',{cache:'no-store'});
+  if(!r.ok)throw new Error('tools '+r.status);
+  const arr=await r.json();
+  const out=(Array.isArray(arr)?arr:[]).map(x=>Array.isArray(x)
+    ?{name:String(x[0]||''),slug:String(x[1]||''),desc:String(x[2]||'')}
+    :{name:String(x.name||''),slug:String(x.slug||''),desc:String(x.desc||'')}).filter(t=>t.slug);
+  TOOLS_CACHE=out;TOOLS_AT=Date.now();
+  return out;
+}
+let AUTO_FILE='/tmp/zama-automations.json';
+function autoFileRead(){try{return JSON.parse(require('fs').readFileSync(AUTO_FILE,'utf8'));}catch(e){return {};}}
+function autoFileWrite(o){try{require('fs').writeFileSync(AUTO_FILE,JSON.stringify(o));}catch(e){}}
+async function autoSave(id,status,result){
+  const ts=new Date().toISOString();
+  try{
+    await sql('create table if not exists automations(id text primary key, ts timestamptz not null default now(), status text, result text)',[]);
+    await sql('insert into automations(id,ts,status,result) values($1,now(),$2,$3) on conflict (id) do update set ts=now(),status=$2,result=$3',[id,status,result]);
+    return 'db';
+  }catch(e){
+    const o=autoFileRead();o[id]={ts:ts,status:status,result:result};autoFileWrite(o);return 'local';
+  }
+}
+async function autoAll(){
+  try{
+    await sql('create table if not exists automations(id text primary key, ts timestamptz not null default now(), status text, result text)',[]);
+    const j=await sql('select id,ts,status,result from automations',[]);
+    const o={};(j.rows||[]).forEach(r=>{o[r.id]={ts:r.ts,status:r.status,result:r.result};});
+    return {store:'db',rows:o};
+  }catch(e){return {store:'local',rows:autoFileRead()};}
+}
+const AUTO_DEFS=[
+ {id:'site_status',name:'Roz site status',note:'Har site ko asli request bhej kar status DB me likhta hai (Works screen yahi dikhata hai).'},
+ {id:'backup_check',name:'Roz backup check',note:'Database se judi tables ka count leta hai aur aaj ka record rakhta hai - backup ke liye sab kuch padha ja sakta hai ya nahi.'},
+ {id:'daily_report',name:'Roz report',note:'Kaam ka poora hisaab: kitne live, kitne atke, kitne khule, kitne requests - ek line me.'}
+];
+async function runSiteStatus(S){
+  const list=(S.data.gates||[]).map(g=>({name:g.name,host:g.host}));
+  const out=[];
+  for(const g of list){
+    const r=await siteCheck('https://'+g.host);
+    out.push({name:g.name,http:r.http,ms:r.ms,state:siteState(r.http)});
+    try{await sql('insert into checks(name,status,ms,ts) values($1,$2,$3,now()) on conflict (name) do update set status=$2,ms=$3,ts=now()',[g.name,r.http,r.ms]);}catch(e){}
+  }
+  return {sites:out,checked:out.length};
+}
+async function runBackupCheck(){
+  const tables=['keys','shares','requests','flows','studio'];
+  const counts={};let ok=0,err=null;
+  for(const t of tables){
+    try{const j=await sql('select count(*)::int as n from '+t,[]);counts[t]=(j.rows&&j.rows[0]&&j.rows[0].n)||0;ok++;}
+    catch(e){counts[t]=null;err=err||e.message;}
+  }
+  return {tables:counts,readable:ok,db:!!DB,note:DB?(err?('kuch table nahi padhi: '+err):'saari tables padhi gayi'):'local mode - DB nahi'};
+}
+async function runDailyReport(S){
+  const works=(S.data.products||[]).map(w=>w.name);
+  let open=0,requests=0;
+  try{const j=await sql('select count(*)::int as n from requests where status is distinct from $1',['done']);requests=(j.rows&&j.rows[0]&&j.rows[0].n)||0;}catch(e){}
+  const m=S.data.master&&S.data.master.counts?S.data.master.counts:{};
+  open=(m.open||0);
+  return {works:works.length,run:m.run||0,stuck:m.stuck||0,open:open,requests:requests,at:new Date().toISOString()};
+}
+async function runAuto(id,S){
+  if(id==='site_status')return runSiteStatus(S);
+  if(id==='backup_check')return runBackupCheck();
+  if(id==='daily_report')return runDailyReport(S);
+  throw new Error('unknown automation');
+}
 module.exports=async function(req,res){
   const ip=String(req.headers['x-forwarded-for']||'x').split(',')[0].trim();
   const O=origin(req);
@@ -235,6 +358,69 @@ module.exports=async function(req,res){
       const items=(S.data.products||[]).map(function(x){const k=map[x.name]||{};return {name:x.name,kind:x.kind,url:x.url,state:x.state,note:x.note,checked:x.checked,http:k.status||null,ms:k.ms||null,checkedAt:k.ts||null};});
       return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,works:items,apks:S.data.apks||[]}),'application/json');
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/cron'){
+    const k=String(req.headers['authorization']||'').replace(/^Bearer\s+/i,'')||String(url.searchParams.get('k')||'');
+    const want=process.env.CRON_SECRET||'';
+    if(!want||k!==want)return send(res,401,'{"ok":false}','application/json');
+    try{
+      const S2=S;const results={};
+      for(const d of AUTO_DEFS){
+        try{const r=await runAuto(d.id,S2);const w=await autoSave(d.id,'ok',JSON.stringify(r));results[d.id]={ok:true,stored:w,result:r};}
+        catch(e){await autoSave(d.id,'fail',JSON.stringify({error:e.message}));results[d.id]={ok:false,error:e.message};}
+      }
+      return send(res,200,JSON.stringify({ok:true,ran:results}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/automations'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const a=await autoAll();
+    const list=AUTO_DEFS.map(d=>{const r=a.rows[d.id]||null;return {id:d.id,name:d.name,note:d.note,last:r?{ts:r.ts,status:r.status,result:r.result}:null};});
+    return send(res,200,JSON.stringify({ok:true,store:a.store,automations:list}),'application/json');
+  }
+  if(p==='/api/automations/run'&&req.method==='POST'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const id=String(b.id||'');
+    if(!AUTO_DEFS.some(d=>d.id===id))return send(res,400,'{"ok":false}','application/json');
+    try{
+      const r=await runAuto(id,S);
+      const w=await autoSave(id,'ok',JSON.stringify(r));
+      return send(res,200,JSON.stringify({ok:true,id,stored:w,result:r}),'application/json');
+    }catch(e){await autoSave(id,'fail',JSON.stringify({error:e.message}));return send(res,500,JSON.stringify({ok:false,error:e.message}),'application/json');}
+  }
+  if(p==='/api/tools'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const all=await toolsAll();
+      const q=String(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,60);
+      const off=Math.max(0,parseInt(url.searchParams.get('offset')||'0',10)||0);
+      const lim=Math.min(100,Math.max(1,parseInt(url.searchParams.get('limit')||'40',10)||40));
+      let list=all;
+      if(q)list=all.filter(t=>t.name.toLowerCase().indexOf(q)>=0||t.slug.indexOf(q)>=0||t.desc.toLowerCase().indexOf(q)>=0);
+      const page=list.slice(off,off+lim).map(t=>Object.assign({},t,{url:'https://mohammadzama111.github.io/zama-tools/#/tools/'+encodeURIComponent(t.slug)}));
+      return send(res,200,JSON.stringify({ok:true,total:list.length,all:all.length,offset:off,count:page.length,tools:page}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/doors'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const rows=await doorsLive(S,url.searchParams.get('f')==='1');
+      return send(res,200,JSON.stringify({ok:true,at:new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),doors:rows}),'application/json');
+    }catch(e){return send(res,500,'{"ok":false}','application/json');}
+  }
+  if(p==='/api/settings'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const o=await settingsAll();
+    return send(res,200,JSON.stringify({ok:true,settings:o}),'application/json');
+  }
+  if(p==='/api/settings'&&req.method==='POST'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    const b=await readBody(req);
+    const k=String(b.k||'').slice(0,40),v=String(b.v||'').slice(0,200);
+    if(!k)return send(res,400,'{"ok":false}','application/json');
+    const where=await settingsPut(k,v);
+    return send(res,200,JSON.stringify({ok:true,stored:where,k,v}),'application/json');
   }
   if(p==='/api/master'&&req.method==='GET'){
     if(!valid(sess(req))&&!validMaster(mCookie(req)))return send(res,401,'{"ok":false}','application/json');
