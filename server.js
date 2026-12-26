@@ -180,10 +180,10 @@ function sharePage(x){
 
 function html(res,code,body,extra){send(res,code,body,Object.assign({'content-type':'text/html; charset=utf-8'},extra||{}));}
 let DOORS_CACHE=null,DOORS_AT=0;
-async function siteCheck(url){
+async function siteCheck(url,timeoutMs){
   const t=Date.now();
   try{
-    const ac=new AbortController();const to=setTimeout(()=>ac.abort(),6000);
+    const ac=new AbortController();const to=setTimeout(()=>ac.abort(),timeoutMs||6000);
     const r=await fetch(url,{method:'GET',redirect:'manual',signal:ac.signal,cache:'no-store',headers:{'user-agent':'zama-core-status'}});
     clearTimeout(to);
     return {http:r.status,ms:Date.now()-t};
@@ -331,9 +331,16 @@ async function launcherAll(S,force){
   LAUNCH_EXTRA.forEach(e=>items.push(Object.assign({},e)));
   (S.data.channels||[]).forEach(c=>items.push({id:'c_'+c.name.toLowerCase().replace(/[^a-z0-9]+/g,''),name:c.name,cat:'Channels',note:CHANNEL_NOTES[c.name]||c.note||'',state:(c.name==='Zama Designs'?'bad':(c.state==='chal raha'?'ok':'wait'))}));
   await Promise.all(items.filter(i=>i.url).map(async i=>{
-    const r=await siteCheck(i.url);
+    let r=await siteCheck(i.url,6000);
+    if(r.http===0){await new Promise(x=>setTimeout(x,900));r=await siteCheck(i.url,9000);}
     i.http=r.http;i.ms=r.ms;
-    if(!i.state)i.state=(r.http===200?'ok':(r.http>=300&&r.http<400?'wait':((r.http===401||r.http===403)?'ok':'bad')));
+    if(!i.state){
+      if(r.http===200)i.state='ok';
+      else if(r.http===401||r.http===403)i.state='ok';
+      else if(r.http>=300&&r.http<400)i.state='wait';
+      else if(r.http===0)i.state='wait';
+      else i.state='bad';
+    }
     if(r.http===401||r.http===403)i.lock=true;
   }));
   items.forEach(i=>{if(!i.state)i.state=i.apk?'ok':'wait';});
