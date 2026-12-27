@@ -361,16 +361,25 @@ module.exports=async function(req,res){
   const url=new URL(req.url,O);
   const p0=url.pathname;
   const p=(p0.indexOf('/r/')===0)?('/api/'+p0.slice(3)):p0;
-  let S;try{S=await shell(req);}catch(e){return send(res,500,'shell load failed',{'content-type':'text/plain'});}
-  if(p==='/healthz')return send(res,200,'ok',{'content-type':'text/plain'});
   /* /version.txt - sirf stamp: site ka naam, build ka waqt, commit sha. Koi raaz nahi, isliye gate ke bahar.
-     Isse koi bhi (agent ya aadmi) bina login dekh sakta hai ki live build kaun sa hai. */
+     Waqt BUILD-STAMP.txt se aata hai (build ke waqt scripts/stamp-build.js likhta hai; na chale to commit ke
+     waqt scripts/stamp-commit.sh). Vercel function ko build ka waqt nahi milta - bundle ki file mtime 2018
+     nikal aati hai - isliye mtime par bharosa nahi; aur stamp na mile to waqt hi nahi likhte, jhoota nahi. */
   if(p==='/version.txt'){
-    const sha=String(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,12);
-    let t='';
-    try{t=new Date(require('fs').statSync(__filename).mtime).toISOString().replace(/\.\d+Z$/,'Z');}catch(e){}
+    const fs=require('fs'), path=require('path');
+    const shaEnv=String(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,12);
+    let t='', sha=shaEnv;
+    try{
+      const raw=fs.readFileSync(path.join(__dirname,'BUILD-STAMP.txt'),'utf8').trim();
+      const parts=raw.split(/\s+/);
+      const d=new Date(parts[1]||'');
+      if(!isNaN(d.getTime()) && d.getUTCFullYear()>=2024) t=d.toISOString().replace(/\.\d+Z$/,'Z');
+      if(!sha && parts[2] && parts[2]!=='unknown') sha=parts[2];
+    }catch(e){console.error('version.txt: BUILD-STAMP.txt nahi padha: '+(e&&e.message));}
     return send(res,200,'zama-core'+(t?' '+t:'')+(sha?' '+sha:'')+'\n',{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});
   }
+  if(p==='/healthz')return send(res,200,'ok',{'content-type':'text/plain'});
+  let S;try{S=await shell(req);}catch(e){return send(res,500,'shell load failed',{'content-type':'text/plain'});}
   if(p==='/api/core'){
     const k=req.headers['x-core-key']||'';
     const a=Buffer.from(String(k)),b=Buffer.from(CORE_KEY);
