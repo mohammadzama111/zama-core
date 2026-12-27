@@ -1,5 +1,7 @@
-process.env.CORE_GATE_SECRET=process.env.CORE_GATE_SECRET||'eec2d3a7d81d9cbbafc77e5515625a5ea2904bcd2914ce66aa235e6052b8f0bf';
-process.env.CORE_KEY=process.env.CORE_KEY||'47523f55c97275438cf19c861c12d1e33f75f29ee3b323fa';
-process.env.SHELL_KEY=process.env.SHELL_KEY||'F8YJO67XzAOpj+f6ngNEcf4zGYOXhlhFkVzWxz5W5HM=';
-process.env.SHELL_KEY_OLD=process.env.SHELL_KEY_OLD||'35SjYewCoBekbXeQWz6AnQrmbbGF1K8SSlJpgi+sBVw=';
+/* Secrets sirf Vercel env se aate hain - repo me koi fallback value nahi (27 Dec: fallbacks hata diye).
+   Env na mile to yahan saaf line log hoti hai; chup-chaap koi purani key istemal nahi hoti. */
+for(const k of ['CORE_GATE_SECRET','CORE_KEY','SHELL_KEY']){
+  if(!process.env[k])console.error('api/app: env missing: '+k);
+}
 module.exports=require('../server.js');
+

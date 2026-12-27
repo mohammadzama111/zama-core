@@ -355,6 +355,15 @@ async function launcherAll(S,force){
   LAUNCH_CACHE=items;LAUNCH_AT=Date.now();
   return items;
 }
+/* works page ke card par asli check ka waqt (shell ke baked build stamp ki jagah). */
+const WORKS_CHK_JS="<script>\n/* Works page: har card par ASLI check ka waqt. Shell ke andar baked \"build: ...\" stamp purana rehta hai\n   (shell.enc rebuild ke bina wo badalta nahi), isliye yahan /r/works se asli checkedAt laa kar card par\n   \"check: <waqt>\" likhte hain. Fail ho to jo likha hai wahi rehta hai - koi jhootha waqt nahi likhte. */\n(function(){\n  fetch('/r/works',{credentials:'include'}).then(function(r){return r.ok?r.json():null;}).then(function(j){\n    if(!j||!j.works)return;\n    var t=function(ts){try{return new Date(ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});}catch(e){return '';}};\n    var n=0;\n    document.querySelectorAll('[data-chk]').forEach(function(el){\n      var name=el.getAttribute('data-chk');\n      var w=j.works.filter(function(x){return x.name===name;})[0];\n      if(w&&w.checkedAt){var s=t(w.checkedAt); if(s){el.textContent='check: '+s; n++;}}\n    });\n    console.log('works: asli check ka waqt lagaya: '+n+' card');\n  }).catch(function(e){console.error('works: check ka waqt nahi aaya: '+e);});\n})();\n</script>";
+function appHtml(h){
+  h=String(h);
+  if(h.indexOf("data-chk")<0)return h;   /* koi card nahi to kuch inject nahi */
+  if(h.indexOf("</body>")<0)return h;
+  return h.replace("</body>",WORKS_CHK_JS+"</body>");
+}
+
 module.exports=async function(req,res){
   const ip=String(req.headers['x-forwarded-for']||'x').split(',')[0].trim();
   const O=origin(req);
@@ -966,7 +975,7 @@ module.exports=async function(req,res){
   if(!valid(sess(req))){
     if(validMaster(mCookie(req))){
       if(p.startsWith('/api/'))return send(res,401,'{"ok":false}','application/json');
-      if(p==='/master')return html(res,200,S.app.replace('</body>',MASTER_ONLY_JS+'</body>'));
+      if(p==='/master')return html(res,200,appHtml(S.app.replace('</body>',MASTER_ONLY_JS+'</body>')));
       res.statusCode=303;
       res.setHeader('location','/master');
       res.setHeader('cache-control','no-store');
@@ -978,5 +987,5 @@ module.exports=async function(req,res){
     res.setHeader('cache-control','no-store');
     return res.end();
   }
-  return html(res,200,S.app);
+  return html(res,200,appHtml(S.app));
 };
