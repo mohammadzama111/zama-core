@@ -556,14 +556,16 @@ module.exports=async function(req,res){
     return send(res,200,JSON.stringify({ok:true,configured:prov.length>0,providers:prov}),'application/json');
   }
 
-  if(p==='/apk/version.json'){
+  /* Dono path par BILKUL same JSON: /apk/version.json aur /app/version.json.
+     Shipped apps me se kuch /app/version.json maangte hain, isliye ek hi route dono par. */
+  if(p==='/apk/version.json'||p==='/app/version.json'){
     const url=process.env.CORE_APK_URL||'/apk/zamacore-latest.apk';
     const ver=process.env.CORE_APK_VERSION||'1.0.0';
     const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
     const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
     const abs='https://'+req.headers.host+url;
     /* apkUrl aur url dono: purane apps sirf url padhte hain, naye apkUrl - dono ek hi file par jate hain. */
-    const body={version:ver,versionCode:parseInt(process.env.CORE_APK_VERSION_CODE||'1',10),package:process.env.CORE_APK_PACKAGE||'com.zama.core',size:size,sizeBytes:size,url:abs,apkUrl:abs,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
+    const body={version:ver,versionName:ver,versionCode:parseInt(process.env.CORE_APK_VERSION_CODE||'1',10),package:process.env.CORE_APK_PACKAGE||'com.zama.core',size:size,sizeBytes:size,url:abs,apkUrl:abs,sha256:sha,available:true,minAndroid:5,min_android:5,notes:'Zama Core 1.0.0 - native, armv7, 0 WebView.'};
     return send(res,200,JSON.stringify(body),'application/json');
   }
   if(p==='/apk/zamacore-latest.apk'){
