@@ -388,6 +388,31 @@ module.exports=async function(req,res){
     return send(res,200,'zama-core'+(t?' '+t:'')+(sha?' '+sha:'')+'\n',{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});
   }
   if(p==='/healthz')return send(res,200,'ok',{'content-type':'text/plain'});
+  /* /app/ - app download page, bina login. Sirf app laane ke liye khula hai: yahan koi private data nahi,
+     sirf version + APK ka link (jo pehle se /apk/ par public hai). Gate ke baad wala shell yahin nahi khulta.
+     Kyun: bina login /app/ kholne wale ko login page dikhta tha, download page nahi. */
+  if(p==='/app'||p==='/app/'||p==='/app/index.html'){
+    const url=process.env.CORE_APK_URL||'/apk/zamacore-latest.apk';
+    const ver=process.env.CORE_APK_VERSION||'1.0.0';
+    const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
+    const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
+    const kb=(size/1024).toFixed(1);
+    const dl='https://'+req.headers.host+url;
+    return html(res,200,'<!doctype html><html lang="hi"><head><meta charset="utf-8">'
+      +'<meta name="viewport" content="width=device-width,initial-scale=1"><title>Zama Core - APK download</title>'
+      +'<style>body{background:#081712;color:#eef5f1;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}'
+      +'.c{max-width:380px}.b{width:56px;height:56px;border-radius:17px;background:#0f2b21;border:1px solid #1b3529;color:#e8c06a;font-weight:800;display:grid;place-items:center;margin:0 auto 16px;font-size:24px}'
+      +'h1{font-size:20px;margin:0 0 6px}p{color:#95ada2;font-size:14px;margin:0 0 16px}'
+      +'.btn{display:block;text-decoration:none;background:#1f6b4f;color:#fff;font-weight:700;font-size:16px;padding:15px 18px;border-radius:12px;border:1px solid #175640}'
+      +'.meta{color:#7f978c;font-size:12.5px;margin:14px 0 0;word-break:break-all}'
+      +'.note{color:#7f978c;font-size:12.5px;margin:18px 0 0;border-top:1px solid #1b3529;padding-top:14px}</style></head><body><div class="c">'
+      +'<div class="b">Z</div><h1>Zama Core</h1>'
+      +'<p>Saari sites ka ek hi darwaza. APK yahin se download karo.</p>'
+      +'<a class="btn" href="'+dl+'">APK download karo ('+kb+' KB)</a>'
+      +'<div class="meta">version '+ver+' | Android 5+ | sha256 '+sha.slice(0,16)+'...</div>'
+      +'<div class="note">App ke andar wahi password chalta hai jo sites par hai. Ye page khula hai sirf app laane ke liye.</div>'
+      +'</div></body></html>',{});
+  }
   let S;try{S=await shell(req);}catch(e){return send(res,500,'shell load failed',{'content-type':'text/plain'});}
   if(p==='/api/core'){
     const k=req.headers['x-core-key']||'';
