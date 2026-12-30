@@ -515,7 +515,11 @@ module.exports=async function(req,res){
       +'</div></body></html>',{});
   }
   /* Zama Store - naya route, purane route chhue nahi. Bundle na ho to saaf 404. */
-  if(p==='/store'||p==='/store/'||p==='/store/index.html'){
+  /* /store par trailing slash zaroori hai: store ke andar relative paths hain (data/apps.json,
+     icons/...), aur bina slash ke wo /data/apps.json ban jate hain -> "data load nahi hua".
+     Isliye /store ko /store/ par bhejte hain. */
+  if(p==='/store')return send(res,302,'',{'location':'/store/'});
+  if(p==='/store/'||p==='/store/index.html'){
     const f=storeFile('index.html');
     if(!f)return send(res,404,'store bundle nahi mila',{'content-type':'text/plain; charset=utf-8'});
     return send(res,200,f.body,{'content-type':f.type,'cache-control':'public, max-age=60'});
