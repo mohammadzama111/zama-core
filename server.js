@@ -423,8 +423,41 @@ async function storeApps(){
     }
     out.push(row);
   }
+  /* Har app ki "file check" line: jo app apni site par version.json deta hai, uska sha256
+     asli APK file se match karta hai ya nahi. Ye wahi check hai jo MZ Player jaisa bug pakadta hai
+     (feed ek cheez kehta, file doosri hoti). Badi file (2 MB se zyada) par check nahi karte -
+     har page load par 15 APK download karna bewakoofi hai; wahan saaf "bada hai, check nahi hua". */
+  const SMALL=2*1024*1024;
+  async function health(row){
+    const url=row.apkUrl||row.url;
+    if(!url)return {state:'no_url'};
+    if(row.bytes&&row.bytes>SMALL)return {state:'big'};
+    try{
+      const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),5000);
+      const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});
+      clearTimeout(to);
+      if(!r.ok)return {state:'unreachable',http:r.status};
+      const buf=Buffer.from(await r.arrayBuffer());
+      const sha=crypto.createHash('sha256').update(buf).digest('hex');
+      const want=String(row.sha256||'').toLowerCase();
+      if(!want)return {state:'no_catalogue_sha',sha:sha.slice(0,16)};
+      return {state:(sha===want)?'match':'mismatch',sha:sha.slice(0,16),bytes:buf.length};
+    }catch(e){return {state:(e&&e.name==='AbortError')?'timeout':'error'};}
+  }
+  await Promise.all(out.map(async function(row){row.sha=(row.sha256||'').slice(0,16);row.health=await health(row);}));
+  /* armv7/universal pehle: purane phone (jaisa user ka) par 64-bit APK install hi nahi hota. */
+  out.sort(function(a,b){
+    const rank=function(x){
+      const abi=(x.abis||[]).join(' ').toLowerCase();
+      if(!abi||abi.indexOf('armeabi-v7a')>=0||abi.indexOf('universal')>=0)return 0;
+      if(abi.indexOf('arm64')>=0)return 1;
+      return 2;
+    };
+    return rank(a)-rank(b)||String(a.name||'').localeCompare(String(b.name||''));
+  });
   const val={ok:true,generated_at:new Date().toISOString(),apps:out,
-    count:out.length,live_count:out.filter(function(x){return x.live;}).length};
+    count:out.length,live_count:out.filter(function(x){return x.live;}).length,
+    health_counts:out.reduce(function(m,x){const k=(x.health&&x.health.state)||'unknown';m[k]=(m[k]||0)+1;return m;},{})};
   STORE_CACHE.at=Date.now();STORE_CACHE.val=val;
   return val;
 }
