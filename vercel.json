@@ -8,6 +8,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/store/apps",
+      "destination": "/api/app"
+    },
+    {
       "source": "/api/cron",
       "destination": "/api/app"
     },
