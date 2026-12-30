@@ -357,11 +357,112 @@ async function launcherAll(S,force){
 }
 /* works page ke card par asli check ka waqt (shell ke baked build stamp ki jagah). */
 const WORKS_CHK_JS="<script>\n/* Works page: har card par ASLI check ka waqt. Shell ke andar baked \"build: ...\" stamp purana rehta hai\n   (shell.enc rebuild ke bina wo badalta nahi), isliye yahan /r/works se asli checkedAt laa kar card par\n   \"check: <waqt>\" likhte hain. Jab tak jawab na aaye purana stamp jhooth bolta hai, isliye us jagah\n   \"check ho raha hai...\" dikhta hai; check fail ho to wahan kuch nahi (jhootha waqt kabhi nahi).\n   Cards SPA me baad me bante hain, isliye MutationObserver se naye cards bhi pakadte hain. */\n(function(){\n  var baked='';try{baked=(DATA.meta&&DATA.meta.checked)||'';}catch(e){}\n  var RESOLVED=null, FAILED=false, timer=null;\n  function fmt(ts){try{return new Date(ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}\n  function find(name){var w=(RESOLVED&&RESOLVED.works)||[];for(var i=0;i<w.length;i++){if(w[i].name===name)return w[i];}return null;}\n  function apply(el){\n    if(!el||el.getAttribute('data-zcchk')==='done')return;\n    if(FAILED){el.textContent='';el.setAttribute('data-zcchk','done');return;}\n    if(RESOLVED){var w=find(el.getAttribute('data-chk'));var s=(w&&w.checkedAt)?fmt(w.checkedAt):'';\n      el.textContent=s?('check: '+s):'';el.setAttribute('data-zcchk','done');return;}\n    var tx=el.textContent||'';if(baked&&tx.indexOf(baked)>=0)el.textContent='check ho raha hai...';\n  }\n  function all(){var n=document.querySelectorAll('[data-chk]');for(var i=0;i<n.length;i++)apply(n[i]);}\n  function soon(){if(timer)return;timer=setTimeout(function(){timer=null;},60);all();}\n  all();\n  var mo=null;\n  try{mo=new MutationObserver(soon);mo.observe(document.body,{childList:true,subtree:true,characterData:true});}catch(e){}\n  setTimeout(function(){if(mo){try{mo.disconnect();}catch(e){}mo=null;}all();},600000);\n  fetch('/r/works',{credentials:'include'}).then(function(r){return r.ok?r.json():null;}).then(function(j){\n    if(!j||!j.works){FAILED=true;}else{RESOLVED=j;}\n    all();\n    console.log('works: check ka waqt - '+(RESOLVED?'asli waqt lagaya':'nahi aaya, kuch nahi likha'));\n  }).catch(function(e){FAILED=true;all();console.error('works: check ka waqt nahi aaya: '+e);});\n})();\n</script>";
+
+/* ---- Zama Store (static bundle) ---------------------------------------------
+   store/ folder me poora static store hai (index.html, data/apps.json, icons/).
+   Core ke andar se /store khulta hai - koi naya server nahi, koi build nahi.
+   Bundle ke relative paths hain, is liye /store/ par bhi wahi chalta hai. */
+const STORE_DIR=require('path').join(__dirname,'store');
+const STORE_TYPES={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8',
+  '.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png',
+  '.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.ico':'image/x-icon'};
+function storeFile(rel){
+  try{
+    const clean=String(rel||'index.html').replace(/\\/g,'/').replace(/\.\./g,'').replace(/^\/+/,'')||'index.html';
+    const full=require('path').join(STORE_DIR,clean);
+    if(full.indexOf(STORE_DIR)!==0)return null;
+    const body=require('fs').readFileSync(full);
+    const ext=require('path').extname(full).toLowerCase();
+    return {body:body,type:STORE_TYPES[ext]||'application/octet-stream'};
+  }catch(e){return null;}
+}
+/* /api/store/apps - list yahan banti hai: bundle ka apps.json base hai (har number asli APK se
+   collect hua tha), aur jis app ki site par /app/version.json hai uske version/size/sha wahan se
+   LIVE aate hain. Feed na mile to base hi sach rehta hai - "pata nahi" kabhi nahi. */
+const STORE_CACHE={at:0,val:null};
+/* Jahan default raasta kaam nahi karta (site ka page alag jagah hai) - wahan feed seedha likha hai. */
+const FEED_FIX={
+  streetempire:'https://zamacity.vercel.app/apk/version.json',
+  assistant:'https://zama-assistant.vercel.app/app/version.json',
+  share:'https://zama-share.vercel.app/app/version.json'
+};
+async function storeApps(){
+  if(STORE_CACHE.val&&Date.now()-STORE_CACHE.at<5*60*1000)return STORE_CACHE.val;
+  let base=[];
+  try{base=JSON.parse(require('fs').readFileSync(require('path').join(STORE_DIR,'data','apps.json'),'utf8'));}catch(e){base=[];}
+  const out=[];
+  for(const a of base){
+    const row=Object.assign({},a);
+    row.live=false; row.feed=null; row.feed_error=null;
+    /* Feed ka pata har app par ek jaisa nahi hai: kisi ka /app/version.json, kisi ka
+       /apk/version.json, aur jinka site ek .html page hai wahan se root nikalna padta hai.
+       Isliye upar se neeche koshish hoti hai - pehla jo jawab de wahi sach hai. */
+    const site=a.site?String(a.site):'';
+    const origin=(function(u){try{return new URL(u).origin;}catch(e){return '';}})(site);
+    const cands=[];
+    if(FEED_FIX[a.id])cands.push(FEED_FIX[a.id]);
+    if(site&&!/\.html?$/i.test(site))cands.push(site.replace(/\/+$/,'')+'/version.json');
+    if(origin){cands.push(origin+'/app/version.json');cands.push(origin+'/apk/version.json');}
+    if(site&&/\.html?$/i.test(site))cands.unshift(site.replace(/\/[^/]*$/,'')+'/apk/version.json');
+    for(const feed of cands){
+      try{
+        const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
+        const r=await fetch(feed,{signal:ctl.signal,cache:'no-store'});
+        clearTimeout(to);
+        if(!r.ok){row.feed_error='HTTP '+r.status;continue;}
+        const d=await r.json();
+        const v=d.versionName||d.version;
+        if(!v)continue;
+        row.version=String(v);row.live=true;row.feed=feed;row.feed_error=null;
+        if(d.versionCode)row.versionCode=d.versionCode;
+        if(d.sizeBytes||d.size)row.bytes=d.sizeBytes||d.size;
+        if(d.sha256)row.sha256=d.sha256;
+        if(d.apkUrl)row.apkUrl=d.apkUrl;
+        break;
+      }catch(e){row.feed_error=(e&&e.name==='AbortError')?'timeout':String((e&&e.message)||e);}
+    }
+    out.push(row);
+  }
+  const val={ok:true,generated_at:new Date().toISOString(),apps:out,
+    count:out.length,live_count:out.filter(function(x){return x.live;}).length};
+  STORE_CACHE.at=Date.now();STORE_CACHE.val=val;
+  return val;
+}
+
+const STORE_JS = '<script>\n' +
+'/* Store tab: sirf tab dikhta hai jab store asli me chalta ho.\n' +
+'   Pehle /api/store/apps se poochhte hain - jawab na aaye to kuch nahi jodte (adhoora tab nahi).\n' +
+'   Nav milta hai to usme link, warna neeche ek pill (shell ka andar ka DOM badal sakta hai). */\n' +
+'(function(){\n' +
+'  function pill(){\n' +
+'    if(document.getElementById("zstore-pill"))return;\n' +
+'    var a=document.createElement("a");a.id="zstore-pill";a.href="/store";a.textContent="Store";\n' +
+'    a.style.cssText="position:fixed;right:18px;bottom:18px;z-index:2147483000;background:#1f6b4f;color:#fff;font:700 14px/1 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:12px 16px;border-radius:999px;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35);border:1px solid #175640";\n' +
+'    document.body.appendChild(a);\n' +
+'  }\n' +
+'  function nav(){\n' +
+'    var c=["nav","[role=navigation]","aside",".nav",".rail",".sidebar",".tabs"];\n' +
+'    for(var i=0;i<c.length;i++){var el=document.querySelector(c[i]);if(!el)continue;\n' +
+'      if(el.querySelector("[data-zstore]"))return true;\n' +
+'      var a=document.createElement("a");a.href="/store";a.setAttribute("data-zstore","1");a.textContent="Store";\n' +
+'      a.style.cssText="display:block;padding:10px 14px;margin:6px 8px;border-radius:10px;color:inherit;text-decoration:none;font-weight:600";\n' +
+'      el.appendChild(a);return true;}\n' +
+'    return false;\n' +
+'  }\n' +
+'  fetch("/api/store/apps",{credentials:"include"}).then(function(r){return r.ok?r.json():null}).then(function(j){\n' +
+'    if(!j||!j.ok||!j.count)return;\n' +
+'    if(!nav())pill();\n' +
+'  }).catch(function(){});\n' +
+'})();\n' +
+'</script>';
+
 function appHtml(h){
   h=String(h);
-  if(h.indexOf("data-chk")<0)return h;   /* koi card nahi to kuch inject nahi */
   if(h.indexOf("</body>")<0)return h;
-  return h.replace("</body>",WORKS_CHK_JS+"</body>");
+  /* Works ka check sirf un pages par jahan cards hain; Store ka link har page par. */
+  var out=h;
+  if(h.indexOf("data-chk")>=0)out=out.replace("</body>",WORKS_CHK_JS+"</body>");
+  return out.replace("</body>",STORE_JS+"</body>");
 }
 
 module.exports=async function(req,res){
@@ -412,6 +513,21 @@ module.exports=async function(req,res){
       +'<div class="meta">version '+ver+' | Android 5+ | sha256 '+sha.slice(0,16)+'...</div>'
       +'<div class="note">App ke andar wahi password chalta hai jo sites par hai. Ye page khula hai sirf app laane ke liye.</div>'
       +'</div></body></html>',{});
+  }
+  /* Zama Store - naya route, purane route chhue nahi. Bundle na ho to saaf 404. */
+  if(p==='/store'||p==='/store/'||p==='/store/index.html'){
+    const f=storeFile('index.html');
+    if(!f)return send(res,404,'store bundle nahi mila',{'content-type':'text/plain; charset=utf-8'});
+    return send(res,200,f.body,{'content-type':f.type,'cache-control':'public, max-age=60'});
+  }
+  if(p.indexOf('/store/')===0){
+    const f=storeFile(p.slice('/store/'.length));
+    if(!f)return send(res,404,'not found',{'content-type':'text/plain; charset=utf-8'});
+    return send(res,200,f.body,{'content-type':f.type,'cache-control':'public, max-age=300'});
+  }
+  if(p==='/api/store/apps'&&req.method==='GET'){
+    const j=await storeApps();
+    return send(res,200,JSON.stringify(j),{'content-type':'application/json; charset=utf-8'});
   }
   let S;try{S=await shell(req);}catch(e){return send(res,500,'shell load failed',{'content-type':'text/plain'});}
   if(p==='/api/core'){

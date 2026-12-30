@@ -1,7 +1,14 @@
 {
   "buildCommand": "node scripts/stamp-build.js",
   "outputDirectory": ".",
-  "functions": { "api/app.js": { "includeFiles": "BUILD-STAMP.txt" } },
+  "functions": {
+    "api/app.js": {
+      "includeFiles": [
+        "BUILD-STAMP.txt",
+        "store/**"
+      ]
+    }
+  },
   "rewrites": [
     {
       "source": "/api/cron",
