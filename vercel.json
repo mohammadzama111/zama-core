@@ -69,6 +69,11 @@
   ],
   "redirects": [
     {
+      "source": "/store",
+      "destination": "/store/",
+      "permanent": false
+    },
+    {
       "source": "/server.js",
       "destination": "/404",
       "permanent": false
