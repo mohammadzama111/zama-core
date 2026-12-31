@@ -1,93 +1,101 @@
 {
-  "buildCommand": "node scripts/stamp-build.js",
-  "outputDirectory": ".",
-  "functions": {
-    "api/app.js": {
-      "includeFiles": "{BUILD-STAMP.txt,store/**}"
-    }
+ "buildCommand": "node scripts/stamp-build.js",
+ "outputDirectory": ".",
+ "functions": {
+  "api/app.js": {
+   "includeFiles": "{BUILD-STAMP.txt,store/**}"
+  }
+ },
+ "rewrites": [
+  {
+   "source": "/app/",
+   "destination": "/api/app"
   },
-  "rewrites": [
+  {
+   "source": "/app",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/store/apps",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/cron",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/core",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/report",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/agents",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/keys",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/keys/revoke",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/say",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/apk/zamacore-latest.apk",
+   "destination": "/zamacore-latest.apk"
+  },
+  {
+   "source": "/api/ask",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
+   "destination": "/api/app"
+  }
+ ],
+ "headers": [
+  {
+   "source": "/apk/zamacore-latest.apk",
+   "headers": [
     {
-      "source": "/api/store/apps",
-      "destination": "/api/app"
+     "key": "content-type",
+     "value": "application/vnd.android.package-archive"
     },
     {
-      "source": "/api/cron",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/core",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/report",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/agents",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/keys",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/keys/revoke",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/api/say",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/apk/zamacore-latest.apk",
-      "destination": "/zamacore-latest.apk"
-    },
-    {
-      "source": "/api/ask",
-      "destination": "/api/app"
-    },
-    {
-      "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
-      "destination": "/api/app"
+     "key": "content-disposition",
+     "value": "attachment; filename=\"zamacore-1.0.0-armv7.apk\""
     }
-  ],
-  "headers": [
-    {
-      "source": "/apk/zamacore-latest.apk",
-      "headers": [
-        {
-          "key": "content-type",
-          "value": "application/vnd.android.package-archive"
-        },
-        {
-          "key": "content-disposition",
-          "value": "attachment; filename=\"zamacore-1.0.0-armv7.apk\""
-        }
-      ]
-    }
-  ],
-  "redirects": [
-    {
-      "source": "/store",
-      "destination": "/store/",
-      "permanent": false
-    },
-    {
-      "source": "/server.js",
-      "destination": "/404",
-      "permanent": false
-    },
-    {
-      "source": "/flow.js",
-      "destination": "/404",
-      "permanent": false
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron",
-      "schedule": "0 3 * * *"
-    }
-  ]
+   ]
+  }
+ ],
+ "redirects": [
+  {
+   "source": "/store",
+   "destination": "/store/",
+   "permanent": false
+  },
+  {
+   "source": "/server.js",
+   "destination": "/404",
+   "permanent": false
+  },
+  {
+   "source": "/flow.js",
+   "destination": "/404",
+   "permanent": false
+  }
+ ],
+ "crons": [
+  {
+   "path": "/api/cron",
+   "schedule": "0 3 * * *"
+  }
+ ]
 }

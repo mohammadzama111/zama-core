@@ -489,13 +489,25 @@ const STORE_JS = '<script>\n' +
 '})();\n' +
 '</script>';
 
+/* Login page par APK ka seedha raasta. Page ke apne form ke neeche ek chhoti line, taaki jise
+   sirf app chahiye use password ke peeche na rukna pade. Naya page nahi - wahi /app/ jo pehle se public hai. */
+const LOGIN_APK_JS='<a id="zapk-link" href="/app/" style="display:block;text-align:center;margin:16px auto 0;color:#8fd0b3;font:600 13px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;text-decoration:none">APK download karo (bina login) &rarr;</a>';
+
 function appHtml(h){
   h=String(h);
   if(h.indexOf("</body>")<0)return h;
   /* Works ka check sirf un pages par jahan cards hain; Store ka link har page par. */
   var out=h;
   if(h.indexOf("data-chk")>=0)out=out.replace("</body>",WORKS_CHK_JS+"</body>");
-  return out.replace("</body>",STORE_JS+"</body>");
+  out=out.replace("</body>",STORE_JS+"</body>");
+  /* Login page par APK ka raasta: jise password yaad nahi, ya jo sirf app laana chahta hai, wo yahan
+     atakta tha. Sirf us page par lagta hai jispar password ka field ho (shell ke andar wale pages par nahi). */
+  if(/type=["']?password/i.test(out)){
+    var out2=out.replace("</body>",LOGIN_APK_JS+"</body>");
+    if(out2===out)out2=out+LOGIN_APK_JS;
+    out=out2;
+  }
+  return out;
 }
 
 module.exports=async function(req,res){
@@ -526,10 +538,14 @@ module.exports=async function(req,res){
      sirf version + APK ka link (jo pehle se /apk/ par public hai). Gate ke baad wala shell yahin nahi khulta.
      Kyun: bina login /app/ kholne wale ko login page dikhta tha, download page nahi. */
   if(p==='/app'||p==='/app/'||p==='/app/index.html'){
-    const url=process.env.CORE_APK_URL||'/apk/zamacore-latest.apk';
-    const ver=process.env.CORE_APK_VERSION||'1.0.0';
-    const size=parseInt(process.env.CORE_APK_SIZE||'70517',10);
-    const sha=process.env.CORE_APK_SHA||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
+    /* APK ka sach ek jagah: APK-STAMP.json build ke waqt banti hai (scripts/stamp-build.js repo ke
+       zamacore-latest.apk ko hash karke likhta hai). Env var pehle, phir stamp, phir purana default. */
+    let st={};
+    try{st=JSON.parse(require('fs').readFileSync(require('path').join(__dirname,'APK-STAMP.json'),'utf8'))||{};}catch(e){}
+    const url=process.env.CORE_APK_URL||st.url||'/apk/zamacore-latest.apk';
+    const ver=process.env.CORE_APK_VERSION||st.version||'1.0.0';
+    const size=parseInt(process.env.CORE_APK_SIZE||st.sizeBytes||'70517',10);
+    const sha=process.env.CORE_APK_SHA||st.sha256||'2995f6b13f1a4d0a23478678640c2b029ecdc02b9eb8dcf6148ddd10973cc3e2';
     const kb=(size/1024).toFixed(1);
     const dl='https://'+req.headers.host+url;
     return html(res,200,'<!doctype html><html lang="hi"><head><meta charset="utf-8">'
