@@ -1120,14 +1120,14 @@ module.exports=async function(req,res){
 
   if(p==='/login'&&req.method==='GET'){
     const err=url.searchParams.get('e')==='1'?'Password galat hai.':'';
-    return html(res,200,S.login.replace('__ERR__',err).replace('</body>','<p style="margin-top:18px;font-size:13px;opacity:.7">Personal link kisi ko share na karein. Link jiske paas pahuncha, use Master list dikh sakti hai.</p></body>'));
+    return html(res,200,S.login.replace('__ERR__',err).replace('</body>','<p style="margin-top:18px;font-size:13px;opacity:.7">Personal link kisi ko share na karein. Link jiske paas pahuncha, use Master list dikh sakti hai.</p>'+LOGIN_APK_JS+'</body>'));
   }
   if(p==='/login'&&req.method==='POST'){
-    if(blocked(ip))return html(res,429,S.login.replace('__ERR__','Bahut zyada koshish. 10 minute baad try karo.'));
+    if(blocked(ip))return html(res,429,S.login.replace('__ERR__','Bahut zyada koshish. 10 minute baad try karo.').replace('</body>',LOGIN_APK_JS+'</body>'));
     const body=await readBody(req);
     const pw=(body&&body.password)||'';
-    if(!pw||typeof pw!=='string'||pw.length>200){noteFail(ip);return html(res,401,S.login.replace('__ERR__','Password daalo.'));}
-    if(!(await hubOk(pw))){noteFail(ip);return html(res,401,S.login.replace('__ERR__','Password galat hai.'));}
+    if(!pw||typeof pw!=='string'||pw.length>200){noteFail(ip);return html(res,401,S.login.replace('__ERR__','Password daalo.').replace('</body>',LOGIN_APK_JS+'</body>'));}
+    if(!(await hubOk(pw))){noteFail(ip);return html(res,401,S.login.replace('__ERR__','Password galat hai.').replace('</body>',LOGIN_APK_JS+'</body>'));}
     tries.delete(ip);
     const exp=Date.now()+MAXAGE*1000;
     let next=(url.searchParams.get('next')||'/').replace(/^\/\//,'/');
