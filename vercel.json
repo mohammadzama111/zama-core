@@ -56,6 +56,10 @@
    "destination": "/api/app"
   },
   {
+   "source": "/api/connections",
+   "destination": "/api/app"
+  },
+  {
    "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
    "destination": "/api/app"
   }
