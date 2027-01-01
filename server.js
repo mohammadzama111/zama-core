@@ -22,6 +22,11 @@ function validMaster(v){
 }
 const MASTER_ONLY_JS='<script>(function(){try{TAB="master";renderNav();render();var n=document.querySelectorAll("[data-tab]");for(var i=0;i<n.length;i++){if(n[i].dataset.tab!=="master"){n[i].style.display="none";}}}catch(e){}})();</script>';
 
+/* /tools - the connection dashboard. The page itself lives in tools-page.js so this file
+   stays readable; the data comes through /api/tools below, which proxies the hub registry at /api/connections
+   (same-origin, so the browser needs no CORS and the hub key never reaches the page). */
+const TOOLS_PAGE=require('./tools-page.js');
+
 const DB=process.env.DATABASE_URL||'';
 let CATS=null;
 const FLOW=require('./flow.js');
@@ -1181,5 +1186,15 @@ module.exports=async function(req,res){
     res.setHeader('cache-control','no-store');
     return res.end();
   }
+  if(p==='/api/connections'){
+    try{
+      const r=await fetch('https://zama-work-hub.vercel.app/api/registry?view=connections&cb='+Date.now(),{headers:{'cache-control':'no-cache'}});
+      const body=await r.text();
+      return send(res,r.status,body,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
+    }catch(e){
+      return send(res,502,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});
+    }
+  }
+  if(p==='/tools')return html(res,200,appHtml(S.app.replace('</body>',TOOLS_PAGE+'</body>')));
   return html(res,200,appHtml(S.app));
 };
