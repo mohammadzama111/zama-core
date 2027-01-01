@@ -308,7 +308,7 @@ function settings(box) {
     const keys = Object.keys(o);
     box.innerHTML = head(t('settings'), t('sub_set')) +
       (keys.length ? '<div class="kv">' + keys.map(k =>
-        '<div class="card"><div class="k">' + esc(k) + '</div>' +
+        '<div class="card"><div class="k">' + esc(fld(k)) + ' <span style="opacity:.55">(' + esc(k) + ')</span></div>' +
         '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
         '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">' + t('save') + '</button></div>'
         : '<div class="empty">' + t('empty_settings') + '</div>');
@@ -425,22 +425,22 @@ function toast(msg) {
 /* ---- bhasha: hi / ur (RTL) / en ---- */
 const DICT = {
   hi: {
-    launcher:'Launcher', works:'Works', store:'Store', tools:'Tools',
-    automations:'Automations', settings:'Settings', master:'Master', library:'Library',
-    ask:'Ask', repos:'Repos', sub_launcher:'har tile ka asli status - http check se', sub_works:'runtime list - har card par asli check ka waqt',
-    sub_store:'apps ki list - APK feed se', sub_tools:'sab tools - naam se search', sub_auto:'roz ke kaam - aakhri run ka asli natija', sub_set:'server-side settings - jo yahan bachaoge wahi rahega',
-    sub_master:'poora master data - counts, works, agents', sub_lib:'kitabein - naam se search', sub_ask:'sawaal poochho - jawab data se aata hai', sub_repos:'GitHub ke saare repo - note code se',
-    open:'kholo', nolink:'link nahi', run:'chalao', save:'sab save karo',
-    search:'search...', ask_btn:'poochho', ok:'chalu', wait:'rukha',
-    bad:'band', unk:'pata nahi', loading:'load ho raha hai...', no_data:'Data nahi aaya',
-    no_net:'internet nahi hai - purana data dikha rahe hain', lang:'bhasha', refresh:'refresh', total:'kul',
-    empty_tiles:'Koi tile nahi.', empty_works:'Koi kaam nahi.', empty_store:'Store me abhi kuch nahi.', empty_tools:'Kuch nahi mila.',
-    empty_auto:'Koi automation nahi.', empty_settings:'Koi setting save nahi hai.', empty_master:'Master me kuch nahi.', empty_repos:'Koi repo nahi.',
-    last:'last:', never:'kabhi nahi chala', check:'check:', push:'push:',
-    sync:'sync:', asking:'jawab aa raha hai...', login_lost:'Login khatam ho gaya - dobara login karo.', truth:'Ye jhooth nahi bolunga.',
-    ran_ok:'Chal gaya.', ran_fail:'Nahi chala - jawab dekho.', saved:'Save ho gaya.', save_fail:'Save nahi hua.',
-    confirm_run_t:'Automation chalao?', confirm_run_b:'Ye abhi chal kar apna kaam karega.', cancel:'ruko', yes:'haan',
-    ask_ph:'jaise: zama city ka status', lib_ph:'kitaab ya musannif...', repo:'repo',
+    launcher:'लॉन्चर', works:'काम', store:'स्टोर', tools:'टूल्स',
+    automations:'ऑटोमेशन', settings:'सेटिंग्स', master:'मास्टर', library:'लाइब्रेरी',
+    ask:'सवाल', repos:'रिपो', sub_launcher:'हर टाइल की असली हालत - http चेक से', sub_works:'रनटाइम सूची - हर कार्ड पर असली चेक का वक्त',
+    sub_store:'ऐप्स की सूची - APK फीड से', sub_tools:'सारे टूल्स - नाम से खोज', sub_auto:'रोज़ के काम - आखिरी रन का असली नतीजा', sub_set:'सर्वर सेटिंग्स - जो यहां सेव करोगे वही रहेगा',
+    sub_master:'पूरा मास्टर डेटा - गिनती, काम, एजेंट', sub_lib:'किताबें - नाम से खोज', sub_ask:'सवाल पूछो - जवाब डेटा से आता है', sub_repos:'गिटहब के सारे रिपो - कोड से नोट',
+    open:'खोलो', nolink:'लिंक नहीं', run:'चलाओ', save:'सब सेव करो',
+    search:'खोज...', ask_btn:'पूछो', ok:'चालू', wait:'रुका',
+    bad:'बंद', unk:'पता नहीं', loading:'लोड हो रहा है...', no_data:'डेटा नहीं आया',
+    no_net:'इंटरनेट नहीं है - पुराना डेटा दिखा रहे हैं', lang:'भाषा', refresh:'रीफ्रेश', total:'कुल',
+    empty_tiles:'कोई टाइल नहीं।', empty_works:'कोई काम नहीं।', empty_store:'स्टोर में अभी कुछ नहीं।', empty_tools:'कुछ नहीं मिला।',
+    empty_auto:'कोई ऑटोमेशन नहीं।', empty_settings:'कोई सेटिंग सेव नहीं है।', empty_master:'मास्टर में कुछ नहीं।', empty_repos:'कोई रिपो नहीं।',
+    last:'आखिरी:', never:'कभी नहीं चला', check:'चेक:', push:'पुश:',
+    sync:'सिंक:', asking:'जवाब आ रहा है...', login_lost:'लॉगिन खत्म हो गया - दोबारा लॉगिन करो।', truth:'मैं बना कर नहीं बोलूंगा।',
+    ran_ok:'चल गया।', ran_fail:'नहीं चला - जवाब देखो।', saved:'सेव हो गया।', save_fail:'सेव नहीं हुआ।',
+    confirm_run_t:'ऑटोमेशन चलाओ?', confirm_run_b:'ये अभी अपना काम करेगा।', cancel:'रुको', yes:'हाँ',
+    ask_ph:'जैसे: zama city की हालत', lib_ph:'किताब या लेखक...', repo:'रिपो',
   },
   en: {
     launcher:'Launcher', works:'Works', store:'Store', tools:'Tools',
@@ -482,6 +482,12 @@ const DICT = {
 let LANG = (localStorage.getItem('zlang') || 'hi');
 if (!DICT[LANG]) LANG = 'hi';
 const t = (k) => (DICT[LANG] && DICT[LANG][k]) || DICT.hi[k] || k;
+const FIELD = {
+  hi: { library_url:'लाइब्रेरी का पता', daily_budget:'रोज़ का बजट', language:'भाषा', timezone:'समय क्षेत्र', lang:'भाषा' },
+  en: { library_url:'library URL', daily_budget:'daily budget', language:'language', timezone:'timezone', lang:'language' },
+  ur: { library_url:'لائبریری کا پتہ', daily_budget:'روزانہ بجٹ', language:'زبان', timezone:'ٹائم زون', lang:'زبان' }
+};
+const fld = (k) => (FIELD[LANG] && FIELD[LANG][k]) || k;
 function applyLang() {
   document.documentElement.lang = LANG === 'ur' ? 'ur' : LANG === 'en' ? 'en' : 'hi';
   document.documentElement.dir = LANG === 'ur' ? 'rtl' : 'ltr';
