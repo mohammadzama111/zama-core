@@ -33,7 +33,7 @@ const CSS = `
   --r:16px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--txt);
+html,body{margin:0;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);
   font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
@@ -95,6 +95,10 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
   border:1px solid rgba(91,140,255,.24);transition:background .16s,transform .16s}
 .go:hover{background:rgba(91,140,255,.2);transform:translateX(1px)}
 .go .ic{width:15px;height:15px}
+[dir="rtl"] .go .ic{transform:scaleX(-1)}
+[dir="rtl"] .foot{flex-direction:row-reverse}
+[dir="rtl"] .ctop{flex-direction:row-reverse}
+[dir="rtl"] nav a{flex-direction:column}
 .nolink{font-size:12px;color:var(--dim2);padding:7px 11px;border-radius:10px;border:1px dashed var(--line2)}
 .btn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#C7D8FF;
   padding:8px 12px;border-radius:10px;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.24);
@@ -127,16 +131,43 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
 .view{animation:in .18s ease-out both}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.view{animation:none}.card{transition:none}}
-@media (max-width:520px){.hwrap,main{padding-left:14px;padding-right:14px}.brand h1{font-size:17px}}
+/* Phone (360px tak): brand upar fixed, tabs neeche fixed bar me, cards ek column, 44px touch targets */
+@media (max-width:640px){
+  .hwrap{padding:10px 14px 8px}
+  /* header par backdrop-filter hataana zaroori hai: wo fixed children ke liye containing block
+     ban jaata hai, aur tab bar page ke neeche ke bajaye header ke neeche chipak jaata tha. */
+  header{position:sticky;top:0;left:0;right:0;z-index:20;background:rgba(6,11,20,.96);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .brand p{display:none}
+  .brand h1{font-size:16px}
+  .mark{width:32px;height:32px;border-radius:10px;font-size:16px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:21;margin:0;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px;overflow-x:auto;overflow-y:hidden;
+    background:rgba(8,14,24,.97);backdrop-filter:blur(14px);border-top:1px solid var(--line);
+    -webkit-overflow-scrolling:touch}
+  nav a{flex:0 0 auto;min-width:64px;min-height:48px;flex-direction:column;gap:3px;justify-content:center;
+    border-radius:12px;border-bottom:0;font-size:11.5px;padding:6px 8px}
+  nav a.on{background:rgba(91,140,255,.16);color:#DCE7FF}
+  nav a .ic{width:20px;height:20px}
+  main{padding:18px 14px 96px}
+  .grid{grid-template-columns:1fr}
+  .card{padding:14px}
+  .head h2{font-size:16px}
+  .stat{padding:6px 10px;font-size:12px}
+  .go,.btn,.nolink{min-height:44px;display:inline-flex;align-items:center}
+  .ask{flex-direction:column}
+  .ask .btn{width:100%;justify-content:center}
+  .search{max-width:none}
+  input{font-size:16px}
+}
 `;
 
 const JS = `
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICO = window.__ICO;
-const LABEL = { ok: 'chalu', wait: 'rukha', bad: 'band' };
+const LABEL = { get ok(){return t('ok')}, get wait(){return t('wait')}, get bad(){return t('bad')} };
 const cls = (s) => LABEL[s] ? s : 'unk';
-const pill = (s) => '<span class="pill ' + cls(s) + '"><span class="dt"></span>' + (LABEL[s] || 'pata nahi') + '</span>';
+const pill = (s) => '<span class="pill ' + cls(s) + '"><span class="dt"></span>' + (LABEL[s] || t('unk')) + '</span>';
 const when = (ts) => { try { return new Date(ts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
 const clean = (v) => (v === 0 || v === '0' || v === null || v === undefined || v === '' ? '' : v);
 
@@ -169,13 +200,13 @@ function card(o) {
     (o.note ? '<p class="meta">' + esc(o.note) + '</p>' : '') +
     '<div class="foot"><span class="time">' + esc(o.time || '') + '</span>' +
     (o.url
-      ? '<a class="go" href="' + esc(o.url) + '" target="_blank" rel="noopener">kholo ' + ICO('arrow') + '</a>'
-      : (o.action || '<span class="nolink">link nahi</span>')) +
+      ? '<a class="go" href="' + esc(o.url) + '" target="_blank" rel="noopener">' + t('open') + ' ' + ICO('arrow') + '</a>'
+      : (o.action || '<span class="nolink">' + t('nolink') + '</span>')) +
     '</div></article>';
 }
 
 function launcher(box) {
-  box.innerHTML = head('Launcher', 'har tile ka asli status - http check se') + '<div id="lg">' + skel(6) + '</div>';
+  box.innerHTML = head(t('launcher'), t('sub_launcher')) + '<div id="lg">' + skel(6) + '</div>';
   api('/api/launcher').then(j => {
     const items = j.items || [];
     const c = j.states || {};
@@ -184,7 +215,7 @@ function launcher(box) {
       '<span class="stat"><span class="pill ok" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.ok || 0) + ' chalu</span>' +
       '<span class="stat"><span class="pill wait" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.wait || 0) + ' rukha</span>' +
       '<span class="stat"><span class="pill bad" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.bad || 0) + ' band</span></div>';
-    box.innerHTML = head('Launcher', 'har tile ka asli status - http check se', stats) +
+    box.innerHTML = head(t('launcher'), t('sub_launcher'), stats) +
       '<div class="grid" id="lg">' + items.map(i => card({
         name: i.name, state: i.state, http: i.http, ms: i.ms, url: i.url, note: i.note,
         icon: i.cat === 'Games' ? 'game' : i.cat === 'Channels' ? 'channel' : i.lock ? 'lock' : 'site',
@@ -195,10 +226,10 @@ function launcher(box) {
 }
 
 function works(box) {
-  box.innerHTML = head('Works', 'runtime list - har card par asli check ka waqt') + '<div id="wg">' + skel(6) + '</div>';
+  box.innerHTML = head(t('works'), t('sub_works')) + '<div id="wg">' + skel(6) + '</div>';
   api('/api/works').then(j => {
     const w = j.works || [];
-    box.innerHTML = head('Works', 'runtime list - har card par asli check ka waqt') +
+    box.innerHTML = head(t('works'), t('sub_works')) +
       '<div class="grid" id="wg">' + w.map(x => card({
         name: x.name, state: x.state, http: x.http, ms: x.ms, url: x.url, note: x.note,
         icon: /game/i.test(x.kind || '') ? 'game' : /app|apk/i.test(x.kind || '') ? 'app' : 'site',
@@ -209,10 +240,10 @@ function works(box) {
 }
 
 function store(box) {
-  box.innerHTML = head('Store', 'apps ki list - APK feed se') + '<div id="sg">' + skel(4) + '</div>';
+  box.innerHTML = head(t('store'), t('sub_store')) + '<div id="sg">' + skel(4) + '</div>';
   api('/api/store/apps').then(j => {
     const apps = j.apps || j.items || [];
-    box.innerHTML = head('Store', 'apps ki list - APK feed se') +
+    box.innerHTML = head(t('store'), t('sub_store')) +
       '<div class="grid" id="sg">' + apps.map(a => card({
         name: a.name || a.id, state: 'ok', icon: 'app',
         line1: [clean(a.version) || clean(a.versionName), clean(a.size) ? Math.round(a.size / 1048576) + ' MB' : ''].filter(Boolean).join(' · '),
@@ -223,7 +254,7 @@ function store(box) {
 }
 
 function tools(box) {
-  box.innerHTML = head('Tools', 'sab tools - naam se search') +
+  box.innerHTML = head(t('tools'), t('sub_tools')) +
     '<div class="search">' + ICO('search') + '<input id="tq" placeholder="search..." autocomplete="off"></div><div id="tg">' + skel(6) + '</div>';
   let all = [];
   const draw = (q) => {
@@ -243,7 +274,7 @@ function tools(box) {
 
 
 function automations(box) {
-  box.innerHTML = head('Automations', 'roz ke kaam - aakhri run ka asli natija') + '<div id="ag">' + skel(4) + '</div>';
+  box.innerHTML = head(t('automations'), t('sub_auto')) + '<div id="ag">' + skel(4) + '</div>';
   const draw = () => api('/api/automations').then(j => {
     const list = j.automations || [];
     $('#ag').innerHTML = '<div class="grid">' + list.map(a => {
@@ -253,7 +284,7 @@ function automations(box) {
         (a.note ? '<p class="meta">' + esc(a.note) + '</p>' : '') +
         (a.last && a.last.result ? '<p class="meta">' + esc(String(a.last.result).slice(0, 140)) + '</p>' : '') +
         '<div class="foot"><span class="time">' + esc(t ? 'last: ' + t : 'kabhi nahi chala') + '</span>' +
-        '<button class="btn" data-run="' + esc(a.id) + '">chalao</button></div></article>';
+        '<button class="btn" data-run="' + esc(a.id) + '">'+t('run')+'</button></div></article>';
     }).join('') + '</div>';
     if (!list.length) $('#ag').innerHTML = '<div class="empty">Koi automation nahi.</div>';
     box.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => {
@@ -270,16 +301,25 @@ function automations(box) {
 }
 
 function settings(box) {
-  box.innerHTML = head('Settings', 'server-side settings - jo yahan bachaoge wahi rahega') + '<div id="sg">' + skel(4) + '</div>';
+  box.innerHTML = head(t('settings'), t('sub_set')) + '<div id="sg">' + skel(4) + '</div>';
   api('/api/settings').then(j => {
     const o = j.settings || {};
     const keys = Object.keys(o);
-    box.innerHTML = head('Settings', 'server-side settings - jo yahan bachaoge wahi rahega') +
+    box.innerHTML = head(t('settings'), t('sub_set')) +
       (keys.length ? '<div class="kv">' + keys.map(k =>
         '<div class="card"><div class="k">' + esc(k) + '</div>' +
         '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
-        '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">sab save karo</button></div>'
+        '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">' + t('save') + '</button></div>'
         : '<div class="empty">Koi setting save nahi hai.</div>');
+    // bhasha ka control (hi / ur RTL / en) - Settings me, sabse upar
+    const langBox = document.createElement('div');
+    langBox.innerHTML = '<div class="head" style="margin:0 0 10px"><div><h2 style="font-size:15px">' + t('lang') + '</h2></div></div>' +
+      '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">' +
+      [['hi', 'हिन्दी'], ['ur', 'اردو'], ['en', 'English']].map(([code, label]) =>
+        '<button class="btn' + (LANG === code ? '' : ' ghost') + '" data-lang="' + code + '" style="min-height:44px">' + label + '</button>').join('') + '</div>';
+    box.insertBefore(langBox, box.querySelector('.head').nextSibling);
+    langBox.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
+
     const save = $('#ssave');
     if (save) save.addEventListener('click', () => {
       const rows = Array.from(box.querySelectorAll('input[data-k]'));
@@ -296,12 +336,12 @@ function settings(box) {
 }
 
 function master(box) {
-  box.innerHTML = head('Master', 'poora master data - counts, works, agents') + '<div id="mg">' + skel(3) + '</div>';
+  box.innerHTML = head(t('master'), t('sub_master')) + '<div id="mg">' + skel(3) + '</div>';
   api('/api/master').then(j => {
     const c = j.counts || {};
     const stats = '<div class="stats">' + Object.keys(c).map(k => '<span class="stat">' + esc(k) + ': ' + esc(c[k]) + '</span>').join('') + '</div>';
     const works = (j.works || []).slice(0, 60);
-    box.innerHTML = head('Master', 'poora master data - counts, works, agents', stats) +
+    box.innerHTML = head(t('master'), t('sub_master'), stats) +
       '<div class="grid">' + works.map(w => card({
         name: w.name || w.id, state: w.state || false, icon: 'grid',
         line1: w.kind || w.cat, note: w.note || w.desc, url: w.url
@@ -311,7 +351,7 @@ function master(box) {
 }
 
 function library(box) {
-  box.innerHTML = head('Library', 'kitabein - naam se search') +
+  box.innerHTML = head(t('library'), t('sub_lib')) +
     '<div class="search">' + ICO('search') + '<input id="lq" placeholder="kitaab ya musannif..." autocomplete="off"></div><div id="lg">' + skel(6) + '</div>';
   const draw = (q) => api('/api/library?limit=40' + (q ? '&q=' + encodeURIComponent(q) : '')).then(j => {
     const books = j.books || j.items || j.results || [];
@@ -327,8 +367,8 @@ function library(box) {
 }
 
 function ask(box) {
-  box.innerHTML = head('Ask', 'sawaal poochho - jawab data se aata hai') +
-    '<div class="ask"><input id="aq" placeholder="jaise: zama city ka status" autocomplete="off"><button class="btn" id="ab">poochho</button></div>' +
+  box.innerHTML = head(t('ask'), t('sub_ask')) +
+    '<div class="ask"><input id="aq" placeholder="jaise: zama city ka status" autocomplete="off"><button class="btn" id="ab">'+t('ask_btn')+'</button></div>' +
     '<div id="aa"></div>';
   const go = () => {
     const q = $('#aq').value.trim();
@@ -345,10 +385,10 @@ function ask(box) {
 }
 
 function repos(box) {
-  box.innerHTML = head('Repos', 'GitHub ke saare repo - note code se') + '<div id="rg">' + skel(6) + '</div>';
+  box.innerHTML = head(t('repos'), t('sub_repos')) + '<div id="rg">' + skel(6) + '</div>';
   api('/api/repos').then(j => {
     const rs = j.repos || [];
-    box.innerHTML = head('Repos', 'GitHub ke saare repo - note code se',
+    box.innerHTML = head(t('repos'), t('sub_repos'),
       '<div class="stats"><span class="stat">' + rs.length + ' repo</span>' + (j.synced_at ? '<span class="stat">sync: ' + esc(when(j.synced_at)) + '</span>' : '') + '</div>') +
       '<div class="grid">' + rs.map(r => card({
         name: r.name, state: 'ok', icon: 'app', line1: r.lang + (r.private ? ' · private' : ''),
@@ -380,8 +420,113 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2600);
 }
 
+
+/* ---- bhasha: hi / ur (RTL) / en ---- */
+const DICT = {
+  hi: { launcher:'Launcher', works:'Works', store:'Store', tools:'Tools', automations:'Automations', settings:'Settings', master:'Master', library:'Library', ask:'Ask', repos:'Repos',
+        sub_launcher:'har tile ka asli status - http check se', sub_works:'runtime list - har card par asli check ka waqt',
+        sub_store:'apps ki list - APK feed se', sub_tools:'sab tools - naam se search', sub_auto:'roz ke kaam - aakhri run ka asli natija',
+        sub_set:'server-side settings - jo yahan bachaoge wahi rahega', sub_master:'poora master data - counts, works, agents',
+        sub_lib:'kitabein - naam se search', sub_ask:'sawaal poochho - jawab data se aata hai', sub_repos:'GitHub ke saare repo - note code se',
+        open:'kholo', nolink:'link nahi', run:'chalao', save:'sab save karo', search:'search...', ask_btn:'poochho',
+        ok:'chalu', wait:'rukha', bad:'band', unk:'pata nahi', loading:'load ho raha hai...',
+        no_data:'Data nahi aaya', no_net:'internet nahi hai - purana data dikha rahe hain', lang:'bhasha', refresh:'refresh' },
+  en: { launcher:'Launcher', works:'Works', store:'Store', tools:'Tools', automations:'Automations', settings:'Settings', master:'Master', library:'Library', ask:'Ask', repos:'Repos',
+        sub_launcher:'real status of every tile - from the http check', sub_works:'runtime list - real check time on every card',
+        sub_store:'app list - from the APK feed', sub_tools:'all tools - search by name', sub_auto:'daily jobs - real result of the last run',
+        sub_set:'server-side settings - saved here stays here', sub_master:'full master data - counts, works, agents',
+        sub_lib:'books - search by name', sub_ask:'ask a question - the answer comes from data', sub_repos:'all GitHub repos - notes from the code',
+        open:'open', nolink:'no link', run:'run', save:'save all', search:'search...', ask_btn:'ask',
+        ok:'running', wait:'waiting', bad:'down', unk:'unknown', loading:'loading...',
+        no_data:'No data', no_net:'no internet - showing the old data', lang:'language', refresh:'refresh' },
+  ur: { launcher:'لانچر', works:'کام', store:'اسٹور', tools:'ٹولز', automations:'آٹومیشن', settings:'سیٹنگز', master:'ماسٹر', library:'لائبریری', ask:'سوال', repos:'ریپو',
+        sub_launcher:'ہر ٹائل کی اصل حالت - http چیک سے', sub_works:'رن ٹائم فہرست - ہر کارڈ پر اصل چیک کا وقت',
+        sub_store:'ایپس کی فہرست - APK فیڈ سے', sub_tools:'سب ٹولز - نام سے تلاش', sub_auto:'روز کے کام - آخری رن کا اصل نتیجہ',
+        sub_set:'سرور سیٹنگز - جو یہاں محفوظ ہو وہی رہے گا', sub_master:'پورا ماسٹر ڈیٹا - گنتی، کام، ایجنٹس',
+        sub_lib:'کتابیں - نام سے تلاش', sub_ask:'سوال پوچھیں - جواب ڈیٹا سے آتا ہے', sub_repos:'گٹ ہب کے سب ریپو - کوڈ سے نوٹ',
+        open:'کھولو', nolink:'لنک نہیں', run:'چلاؤ', save:'سب محفوظ کرو', search:'تلاش...', ask_btn:'پوچھو',
+        ok:'چالو', wait:'رکا', bad:'بند', unk:'پتہ نہیں', loading:'لوڈ ہو رہا ہے...',
+        no_data:'ڈیٹا نہیں آیا', no_net:'انٹرنیٹ نہیں ہے - پرانا ڈیٹا دکھا رہے ہیں', lang:'زبان', refresh:'ریفریش' }
+};
+let LANG = (localStorage.getItem('zlang') || 'hi');
+if (!DICT[LANG]) LANG = 'hi';
+const t = (k) => (DICT[LANG] && DICT[LANG][k]) || DICT.hi[k] || k;
+function applyLang() {
+  document.documentElement.lang = LANG === 'ur' ? 'ur' : LANG === 'en' ? 'en' : 'hi';
+  document.documentElement.dir = LANG === 'ur' ? 'rtl' : 'ltr';
+  document.body.setAttribute('data-lang', LANG);
+}
+function setLang(l) {
+  LANG = DICT[l] ? l : 'hi';
+  localStorage.setItem('zlang', LANG);
+  applyLang();
+  buildTabs();
+  route();
+  fetch('/api/settings', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ k: 'language', v: LANG }) }).catch(() => {});
+  haptic();
+}
+
+/* ---- haptics ---- */
+function haptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {} }
+
+/* ---- offline banner ---- */
+function netBar() {
+  let b = document.getElementById('netbar');
+  if (navigator.onLine) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement('div');
+  b.id = 'netbar';
+  b.textContent = t('no_net');
+  b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:40;background:#7a5b12;color:#FFF4D6;' +
+    'font:600 12.5px/1.4 system-ui;padding:8px 14px;text-align:center';
+  document.body.appendChild(b);
+}
+window.addEventListener('online', () => { netBar(); toast(t('refresh')); });
+window.addEventListener('offline', netBar);
+
+/* ---- pull to refresh ---- */
+(function ptr() {
+  let y0 = null, pulling = false, el = null;
+  const ind = () => {
+    if (el) return el;
+    el = document.createElement('div');
+    el.textContent = '↓';
+    el.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;width:38px;height:38px;' +
+      'border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line2);' +
+      'font-size:17px;opacity:0;transition:opacity .15s,transform .15s;pointer-events:none';
+    document.body.appendChild(el);
+    return el;
+  };
+  document.addEventListener('touchstart', (e) => {
+    if (window.scrollY > 0 || e.touches.length !== 1) { y0 = null; return; }
+    y0 = e.touches[0].clientY; pulling = true;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!pulling || y0 === null) return;
+    const d = e.touches[0].clientY - y0;
+    if (d > 8 && window.scrollY === 0) {
+      const i = ind();
+      i.style.opacity = String(Math.min(1, d / 80));
+      i.style.transform = 'translateX(-50%) rotate(' + Math.min(180, d * 2) + 'deg)';
+      i.textContent = d > 70 ? '↑' : '↓';
+    }
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!pulling) return;
+    pulling = false;
+    const d = y0 === null ? 0 : (e.changedTouches[0].clientY - y0);
+    y0 = null;
+    if (el) { el.style.opacity = '0'; }
+    if (d > 70) { haptic(12); route(); toast(t('refresh')); }
+  }, { passive: true });
+})();
+
 const ROUTES = { launcher, works, store, tools, automations, settings, master, library, ask, repos };
-const TABS = [['launcher','home','Launcher'],['works','grid','Works'],['store','box','Store'],['tools','tool','Tools'],['automations','check','Automations'],['settings','link','Settings'],['master','lock','Master'],['library','box','Library'],['ask','search','Ask'],['repos','app','Repos']];
+const TABS = [['launcher','home'],['works','grid'],['store','box'],['tools','tool'],['automations','check'],['settings','link'],['master','lock'],['library','box'],['ask','search'],['repos','app']];
+function buildTabs(){
+  $('#tabs').innerHTML = TABS.map(([id, ic]) => '<a href="#' + id + '">' + ICO(ic) + t(id) + '</a>').join('');
+  $('#tabs').querySelectorAll('a').forEach(a => a.addEventListener('click', () => haptic()));
+}
 function route() {
   const name = (location.hash || '#launcher').slice(1);
   const fn = ROUTES[name] || launcher;
@@ -392,7 +537,9 @@ function route() {
   box.classList.add('view');
   fn(box);
 }
-$('#tabs').innerHTML = TABS.map(([id, ic, label]) => '<a href="#' + id + '">' + ICO(ic) + label + '</a>').join('');
+applyLang();
+buildTabs();
+netBar();
 window.addEventListener('hashchange', route);
 route();
 `;
