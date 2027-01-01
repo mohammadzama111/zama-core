@@ -34,7 +34,7 @@ const CSS = `
 }
 *{box-sizing:border-box}
 html,body{margin:0;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);
-  font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Nastaliq Urdu","Nirmala UI","Mangal",sans-serif;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(900px 420px at 12% -10%,rgba(91,140,255,.16),transparent 60%),
@@ -100,8 +100,8 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
 [dir="rtl"] .ctop{flex-direction:row-reverse}
 [dir="rtl"] nav a{flex-direction:column}
 .nolink{font-size:12px;color:var(--dim2);padding:7px 11px;border-radius:10px;border:1px dashed var(--line2)}
-.btn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#C7D8FF;
-  padding:8px 12px;border-radius:10px;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.24);
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;color:#C7D8FF;
+  padding:9px 14px;line-height:1.35;min-width:76px;border-radius:10px;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.24);
   cursor:pointer;font-family:inherit;transition:background .16s}
 .btn:hover{background:rgba(91,140,255,.2)}
 .btn[disabled]{opacity:.55;cursor:default}
@@ -145,7 +145,7 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
     background:rgba(8,14,24,.97);backdrop-filter:blur(14px);border-top:1px solid var(--line);
     -webkit-overflow-scrolling:touch}
   nav a{flex:0 0 auto;min-width:64px;min-height:48px;flex-direction:column;gap:3px;justify-content:center;
-    border-radius:12px;border-bottom:0;font-size:11.5px;padding:6px 8px}
+    border-radius:12px;border-bottom:0;font-size:11.5px;line-height:1.35;padding:6px 10px;text-align:center}
   nav a.on{background:rgba(91,140,255,.16);color:#DCE7FF}
   nav a .ic{width:20px;height:20px}
   main{padding:18px 14px 96px}
@@ -168,7 +168,8 @@ const ICO = window.__ICO;
 const LABEL = { get ok(){return t('ok')}, get wait(){return t('wait')}, get bad(){return t('bad')} };
 const cls = (s) => LABEL[s] ? s : 'unk';
 const pill = (s) => '<span class="pill ' + cls(s) + '"><span class="dt"></span>' + (LABEL[s] || t('unk')) + '</span>';
-const when = (ts) => { try { return new Date(ts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+const LOCALE = () => (LANG === 'ur' ? 'ur-PK' : LANG === 'en' ? 'en-IN' : 'hi-IN');
+const when = (ts) => { try { return new Date(ts).toLocaleString(LOCALE(), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
 const clean = (v) => (v === 0 || v === '0' || v === null || v === undefined || v === '' ? '' : v);
 
 async function api(path) {
@@ -179,8 +180,8 @@ async function api(path) {
 }
 const skel = (n) => '<div class="grid">' + Array(n || 6).fill('<div class="skel"></div>').join('') + '</div>';
 function fail(box, e) {
-  const msg = e && e.message === 'login' ? 'Login khatam ho gaya - dobara login karo.'
-    : 'Data nahi aaya (' + ((e && e.message) || 'error') + '). Ye jhooth nahi bolunga.';
+  const msg = e && e.message === 'login' ? t('login_lost')
+    : t('no_data') + ' (' + ((e && e.message) || 'error') + '). ' + t('truth');
   box.innerHTML = '<div class="err">' + ICO('alert') + '<div>' + esc(msg) + '</div></div>';
 }
 const head = (title, sub, extra) =>
@@ -211,17 +212,17 @@ function launcher(box) {
     const items = j.items || [];
     const c = j.states || {};
     const stats = '<div class="stats">' +
-      '<span class="stat">kul ' + items.length + '</span>' +
-      '<span class="stat"><span class="pill ok" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.ok || 0) + ' chalu</span>' +
-      '<span class="stat"><span class="pill wait" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.wait || 0) + ' rukha</span>' +
-      '<span class="stat"><span class="pill bad" style="padding:0;background:none;border:0"><span class="dt"></span></span>' + (c.bad || 0) + ' band</span></div>';
+      '<span class="stat">' + t('total') + ' ' + items.length + '</span>' +
+      '<span class="stat"><span class="dt ok" style="background:var(--ok)"></span>' + (c.ok || 0) + ' ' + t('ok') + '</span>' +
+      '<span class="stat"><span class="dt ok" style="background:var(--wait)"></span>' + (c.wait || 0) + ' ' + t('wait') + '</span>' +
+      '<span class="stat"><span class="dt ok" style="background:var(--bad)"></span>' + (c.bad || 0) + ' ' + t('bad') + '</span></div>';
     box.innerHTML = head(t('launcher'), t('sub_launcher'), stats) +
       '<div class="grid" id="lg">' + items.map(i => card({
         name: i.name, state: i.state, http: i.http, ms: i.ms, url: i.url, note: i.note,
         icon: i.cat === 'Games' ? 'game' : i.cat === 'Channels' ? 'channel' : i.lock ? 'lock' : 'site',
         line1: i.cat
       })).join('') + '</div>';
-    if (!items.length) $('#lg').outerHTML = '<div class="empty">Koi tile nahi.</div>';
+    if (!items.length) $('#lg').outerHTML = '<div class="empty">' + t('empty_tiles') + '</div>';
   }).catch(e => fail(box, e));
 }
 
@@ -233,9 +234,9 @@ function works(box) {
       '<div class="grid" id="wg">' + w.map(x => card({
         name: x.name, state: x.state, http: x.http, ms: x.ms, url: x.url, note: x.note,
         icon: /game/i.test(x.kind || '') ? 'game' : /app|apk/i.test(x.kind || '') ? 'app' : 'site',
-        line1: x.kind, time: x.checkedAt ? 'check: ' + when(x.checkedAt) : ''
+        line1: x.kind, time: x.checkedAt ? t('check') + ' ' + when(x.checkedAt) : ''
       })).join('') + '</div>';
-    if (!w.length) $('#wg').outerHTML = '<div class="empty">Koi kaam nahi.</div>';
+    if (!w.length) $('#wg').outerHTML = '<div class="empty">' + t('empty_works') + '</div>';
   }).catch(e => fail(box, e));
 }
 
@@ -249,7 +250,7 @@ function store(box) {
         line1: [clean(a.version) || clean(a.versionName), clean(a.size) ? Math.round(a.size / 1048576) + ' MB' : ''].filter(Boolean).join(' · '),
         note: a.note, url: a.url || a.apk
       })).join('') + '</div>';
-    if (!apps.length) $('#sg').outerHTML = '<div class="empty">Store me abhi kuch nahi.</div>';
+    if (!apps.length) $('#sg').outerHTML = '<div class="empty">' + t('empty_store') + '</div>';
   }).catch(e => fail(box, e));
 }
 
@@ -263,7 +264,7 @@ function tools(box) {
     $('#tg').innerHTML = '<div class="grid">' + list.slice(0, 200).map(t => card({
       name: t.name || t.id, state: 'ok', icon: 'tool', line1: t.cat || t.kind, note: t.note, url: t.url
     })).join('') + '</div>';
-    if (!list.length) $('#tg').innerHTML = '<div class="empty">Kuch nahi mila.</div>';
+    if (!list.length) $('#tg').innerHTML = '<div class="empty">' + t('empty_tools') + '</div>';
   };
   api('/api/tools').then(j => {
     all = j.items || j.tools || [];
@@ -283,17 +284,17 @@ function automations(box) {
       return '<article class="card"><div class="ctop"><div class="cname"><span class="cic">' + ICO('check') + '</span><h3>' + esc(a.name) + '</h3></div>' + pill(st) + '</div>' +
         (a.note ? '<p class="meta">' + esc(a.note) + '</p>' : '') +
         (a.last && a.last.result ? '<p class="meta">' + esc(String(a.last.result).slice(0, 140)) + '</p>' : '') +
-        '<div class="foot"><span class="time">' + esc(t ? 'last: ' + t : 'kabhi nahi chala') + '</span>' +
+        '<div class="foot"><span class="time">' + esc(t ? t('last') + ' ' + t : t('never')) + '</span>' +
         '<button class="btn" data-run="' + esc(a.id) + '">'+t('run')+'</button></div></article>';
     }).join('') + '</div>';
-    if (!list.length) $('#ag').innerHTML = '<div class="empty">Koi automation nahi.</div>';
+    if (!list.length) $('#ag').innerHTML = '<div class="empty">' + t('empty_auto') + '</div>';
     box.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => {
       const id = b.getAttribute('data-run');
-      confirmSheet('Automation chalao?', 'Ye abhi chal kar apna kaam karega.', () => {
+      confirmSheet(t('confirm_run_t'), t('confirm_run_b'), () => {
         b.disabled = true; b.textContent = 'chal raha...';
         fetch('/api/automations/run', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
-          .then(r => r.json()).then(j => { toast(j && j.ok ? 'Chal gaya.' : 'Nahi chala - jawab dekho.'); draw(); })
-          .catch(() => { toast('Nahi chala.'); b.disabled = false; b.textContent = 'chalao'; });
+          .then(r => r.json()).then(j => { toast(j && j.ok ? t('ran_ok') : t('ran_fail')); draw(); })
+          .catch(() => { toast(t('ran_fail')); b.disabled = false; b.textContent = t('run'); });
       });
     }));
   }).catch(e => fail(box, e));
@@ -310,7 +311,7 @@ function settings(box) {
         '<div class="card"><div class="k">' + esc(k) + '</div>' +
         '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
         '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">' + t('save') + '</button></div>'
-        : '<div class="empty">Koi setting save nahi hai.</div>');
+        : '<div class="empty">' + t('empty_settings') + '</div>');
     // bhasha ka control (hi / ur RTL / en) - Settings me, sabse upar
     const langBox = document.createElement('div');
     langBox.innerHTML = '<div class="head" style="margin:0 0 10px"><div><h2 style="font-size:15px">' + t('lang') + '</h2></div></div>' +
@@ -329,8 +330,8 @@ function settings(box) {
         body: JSON.stringify({ k: i.getAttribute('data-k'), v: i.value })
       }).then(r => r.ok))).then(ok => {
         save.disabled = false;
-        toast(ok.every(Boolean) ? 'Save ho gaya.' : 'Kuch save nahi hue.');
-      }).catch(() => { save.disabled = false; toast('Save nahi hua.'); });
+        toast(ok.every(Boolean) ? t('saved') : t('save_fail'));
+      }).catch(() => { save.disabled = false; toast(t('save_fail')); });
     });
   }).catch(e => fail(box, e));
 }
@@ -346,20 +347,20 @@ function master(box) {
         name: w.name || w.id, state: w.state || false, icon: 'grid',
         line1: w.kind || w.cat, note: w.note || w.desc, url: w.url
       })).join('') + '</div>';
-    if (!works.length) $('#mg').innerHTML = '<div class="empty">Master me kuch nahi.</div>';
+    if (!works.length) $('#mg').innerHTML = '<div class="empty">' + t('empty_master') + '</div>';
   }).catch(e => fail(box, e));
 }
 
 function library(box) {
   box.innerHTML = head(t('library'), t('sub_lib')) +
-    '<div class="search">' + ICO('search') + '<input id="lq" placeholder="kitaab ya musannif..." autocomplete="off"></div><div id="lg">' + skel(6) + '</div>';
+    '<div class="search">' + ICO('search') + '<input id="lq" placeholder="' + t('lib_ph') + '" autocomplete="off"></div><div id="lg">' + skel(6) + '</div>';
   const draw = (q) => api('/api/library?limit=40' + (q ? '&q=' + encodeURIComponent(q) : '')).then(j => {
     const books = j.books || j.items || j.results || [];
     $('#lg').innerHTML = '<div class="grid">' + books.map(b => card({
       name: b.title || b.name, state: false, icon: 'box',
       line1: b.author || b.musannif, note: b.cat || b.category, url: b.url || b.link
     })).join('') + '</div>';
-    if (!books.length) $('#lg').innerHTML = '<div class="empty">Kuch nahi mila.</div>';
+    if (!books.length) $('#lg').innerHTML = '<div class="empty">' + t('empty_tools') + '</div>';
   }).catch(e => fail(box, e));
   draw('');
   let t = null;
@@ -368,7 +369,7 @@ function library(box) {
 
 function ask(box) {
   box.innerHTML = head(t('ask'), t('sub_ask')) +
-    '<div class="ask"><input id="aq" placeholder="jaise: zama city ka status" autocomplete="off"><button class="btn" id="ab">'+t('ask_btn')+'</button></div>' +
+    '<div class="ask"><input id="aq" placeholder="' + t('ask_ph') + '" autocomplete="off"><button class="btn" id="ab">'+t('ask_btn')+'</button></div>' +
     '<div id="aa"></div>';
   const go = () => {
     const q = $('#aq').value.trim();
@@ -376,9 +377,9 @@ function ask(box) {
     $('#aa').innerHTML = '<div class="ans">jawab aa raha hai...</div>';
     fetch('/api/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })
       .then(r => r.json()).then(j => {
-        const txt = j.answer || j.reply || j.text || (j.ok ? JSON.stringify(j) : 'Jawab nahi aaya.');
+        const txt = j.answer || j.reply || j.text || (j.ok ? JSON.stringify(j) : t('no_data'));
         $('#aa').innerHTML = '<div class="ans">' + esc(txt) + '</div>';
-      }).catch(() => { $('#aa').innerHTML = '<div class="err">' + ICO('alert') + '<div>Jawab nahi aaya. Ye jhooth nahi bolunga.</div></div>'; });
+      }).catch(() => { $('#aa').innerHTML = '<div class="err">' + ICO('alert') + '<div>' + t('no_data') + '. ' + t('truth') + '</div></div>'; });
   };
   $('#ab').addEventListener('click', go);
   $('#aq').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
@@ -389,12 +390,12 @@ function repos(box) {
   api('/api/repos').then(j => {
     const rs = j.repos || [];
     box.innerHTML = head(t('repos'), t('sub_repos'),
-      '<div class="stats"><span class="stat">' + rs.length + ' repo</span>' + (j.synced_at ? '<span class="stat">sync: ' + esc(when(j.synced_at)) + '</span>' : '') + '</div>') +
+      '<div class="stats"><span class="stat">' + rs.length + ' ' + t('repo') + '</span>' + (j.synced_at ? '<span class="stat">sync: ' + esc(when(j.synced_at)) + '</span>' : '') + '</div>') +
       '<div class="grid">' + rs.map(r => card({
         name: r.name, state: 'ok', icon: 'app', line1: r.lang + (r.private ? ' · private' : ''),
-        note: r.what || r.desc, url: r.html_url, time: r.pushed_at ? 'push: ' + when(r.pushed_at) : ''
+        note: r.what || r.desc, url: r.html_url, time: r.pushed_at ? t('push') + ' ' + when(r.pushed_at) : ''
       })).join('') + '</div>';
-    if (!rs.length) $('#rg').innerHTML = '<div class="empty">Koi repo nahi.</div>';
+    if (!rs.length) $('#rg').innerHTML = '<div class="empty">' + t('empty_repos') + '</div>';
   }).catch(e => fail(box, e));
 }
 
@@ -404,7 +405,7 @@ function confirmSheet(title, body, onYes) {
   d.innerHTML = '<div style="max-width:360px;width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:16px;padding:18px">' +
     '<h3 style="margin:0 0 6px;font-size:16px">' + esc(title) + '</h3>' +
     '<p style="margin:0 0 16px;color:var(--dim);font-size:13.5px">' + esc(body) + '</p>' +
-    '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" data-no>ruko</button><button class="btn" data-yes>haan</button></div></div>';
+    '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" data-no>' + t('cancel') + '</button><button class="btn" data-yes>' + t('yes') + '</button></div></div>';
   d.addEventListener('click', e => {
     if (e.target === d || e.target.hasAttribute('data-no')) d.remove();
     if (e.target.hasAttribute('data-yes')) { d.remove(); if (onYes) onYes(); }
@@ -423,30 +424,60 @@ function toast(msg) {
 
 /* ---- bhasha: hi / ur (RTL) / en ---- */
 const DICT = {
-  hi: { launcher:'Launcher', works:'Works', store:'Store', tools:'Tools', automations:'Automations', settings:'Settings', master:'Master', library:'Library', ask:'Ask', repos:'Repos',
-        sub_launcher:'har tile ka asli status - http check se', sub_works:'runtime list - har card par asli check ka waqt',
-        sub_store:'apps ki list - APK feed se', sub_tools:'sab tools - naam se search', sub_auto:'roz ke kaam - aakhri run ka asli natija',
-        sub_set:'server-side settings - jo yahan bachaoge wahi rahega', sub_master:'poora master data - counts, works, agents',
-        sub_lib:'kitabein - naam se search', sub_ask:'sawaal poochho - jawab data se aata hai', sub_repos:'GitHub ke saare repo - note code se',
-        open:'kholo', nolink:'link nahi', run:'chalao', save:'sab save karo', search:'search...', ask_btn:'poochho',
-        ok:'chalu', wait:'rukha', bad:'band', unk:'pata nahi', loading:'load ho raha hai...',
-        no_data:'Data nahi aaya', no_net:'internet nahi hai - purana data dikha rahe hain', lang:'bhasha', refresh:'refresh' },
-  en: { launcher:'Launcher', works:'Works', store:'Store', tools:'Tools', automations:'Automations', settings:'Settings', master:'Master', library:'Library', ask:'Ask', repos:'Repos',
-        sub_launcher:'real status of every tile - from the http check', sub_works:'runtime list - real check time on every card',
-        sub_store:'app list - from the APK feed', sub_tools:'all tools - search by name', sub_auto:'daily jobs - real result of the last run',
-        sub_set:'server-side settings - saved here stays here', sub_master:'full master data - counts, works, agents',
-        sub_lib:'books - search by name', sub_ask:'ask a question - the answer comes from data', sub_repos:'all GitHub repos - notes from the code',
-        open:'open', nolink:'no link', run:'run', save:'save all', search:'search...', ask_btn:'ask',
-        ok:'running', wait:'waiting', bad:'down', unk:'unknown', loading:'loading...',
-        no_data:'No data', no_net:'no internet - showing the old data', lang:'language', refresh:'refresh' },
-  ur: { launcher:'لانچر', works:'کام', store:'اسٹور', tools:'ٹولز', automations:'آٹومیشن', settings:'سیٹنگز', master:'ماسٹر', library:'لائبریری', ask:'سوال', repos:'ریپو',
-        sub_launcher:'ہر ٹائل کی اصل حالت - http چیک سے', sub_works:'رن ٹائم فہرست - ہر کارڈ پر اصل چیک کا وقت',
-        sub_store:'ایپس کی فہرست - APK فیڈ سے', sub_tools:'سب ٹولز - نام سے تلاش', sub_auto:'روز کے کام - آخری رن کا اصل نتیجہ',
-        sub_set:'سرور سیٹنگز - جو یہاں محفوظ ہو وہی رہے گا', sub_master:'پورا ماسٹر ڈیٹا - گنتی، کام، ایجنٹس',
-        sub_lib:'کتابیں - نام سے تلاش', sub_ask:'سوال پوچھیں - جواب ڈیٹا سے آتا ہے', sub_repos:'گٹ ہب کے سب ریپو - کوڈ سے نوٹ',
-        open:'کھولو', nolink:'لنک نہیں', run:'چلاؤ', save:'سب محفوظ کرو', search:'تلاش...', ask_btn:'پوچھو',
-        ok:'چالو', wait:'رکا', bad:'بند', unk:'پتہ نہیں', loading:'لوڈ ہو رہا ہے...',
-        no_data:'ڈیٹا نہیں آیا', no_net:'انٹرنیٹ نہیں ہے - پرانا ڈیٹا دکھا رہے ہیں', lang:'زبان', refresh:'ریفریش' }
+  hi: {
+    launcher:'Launcher', works:'Works', store:'Store', tools:'Tools',
+    automations:'Automations', settings:'Settings', master:'Master', library:'Library',
+    ask:'Ask', repos:'Repos', sub_launcher:'har tile ka asli status - http check se', sub_works:'runtime list - har card par asli check ka waqt',
+    sub_store:'apps ki list - APK feed se', sub_tools:'sab tools - naam se search', sub_auto:'roz ke kaam - aakhri run ka asli natija', sub_set:'server-side settings - jo yahan bachaoge wahi rahega',
+    sub_master:'poora master data - counts, works, agents', sub_lib:'kitabein - naam se search', sub_ask:'sawaal poochho - jawab data se aata hai', sub_repos:'GitHub ke saare repo - note code se',
+    open:'kholo', nolink:'link nahi', run:'chalao', save:'sab save karo',
+    search:'search...', ask_btn:'poochho', ok:'chalu', wait:'rukha',
+    bad:'band', unk:'pata nahi', loading:'load ho raha hai...', no_data:'Data nahi aaya',
+    no_net:'internet nahi hai - purana data dikha rahe hain', lang:'bhasha', refresh:'refresh', total:'kul',
+    empty_tiles:'Koi tile nahi.', empty_works:'Koi kaam nahi.', empty_store:'Store me abhi kuch nahi.', empty_tools:'Kuch nahi mila.',
+    empty_auto:'Koi automation nahi.', empty_settings:'Koi setting save nahi hai.', empty_master:'Master me kuch nahi.', empty_repos:'Koi repo nahi.',
+    last:'last:', never:'kabhi nahi chala', check:'check:', push:'push:',
+    sync:'sync:', asking:'jawab aa raha hai...', login_lost:'Login khatam ho gaya - dobara login karo.', truth:'Ye jhooth nahi bolunga.',
+    ran_ok:'Chal gaya.', ran_fail:'Nahi chala - jawab dekho.', saved:'Save ho gaya.', save_fail:'Save nahi hua.',
+    confirm_run_t:'Automation chalao?', confirm_run_b:'Ye abhi chal kar apna kaam karega.', cancel:'ruko', yes:'haan',
+    ask_ph:'jaise: zama city ka status', lib_ph:'kitaab ya musannif...', repo:'repo',
+  },
+  en: {
+    launcher:'Launcher', works:'Works', store:'Store', tools:'Tools',
+    automations:'Automations', settings:'Settings', master:'Master', library:'Library',
+    ask:'Ask', repos:'Repos', sub_launcher:'real status of every tile - from the http check', sub_works:'runtime list - real check time on every card',
+    sub_store:'app list - from the APK feed', sub_tools:'all tools - search by name', sub_auto:'daily jobs - real result of the last run', sub_set:'server-side settings - what you save here stays here',
+    sub_master:'full master data - counts, works, agents', sub_lib:'books - search by name', sub_ask:'ask a question - the answer comes from the data', sub_repos:'all GitHub repos - notes from the code',
+    open:'open', nolink:'no link', run:'run', save:'save all',
+    search:'search...', ask_btn:'ask', ok:'running', wait:'waiting',
+    bad:'down', unk:'unknown', loading:'loading...', no_data:'No data',
+    no_net:'no internet - showing the old data', lang:'language', refresh:'refresh', total:'total',
+    empty_tiles:'No tiles.', empty_works:'No works.', empty_store:'Nothing in the store yet.', empty_tools:'Nothing found.',
+    empty_auto:'No automations.', empty_settings:'No settings saved.', empty_master:'Nothing in master.', empty_repos:'No repos.',
+    last:'last:', never:'never run', check:'check:', push:'push:',
+    sync:'sync:', asking:'getting the answer...', login_lost:'Session ended - log in again.', truth:'I will not make it up.',
+    ran_ok:'Ran fine.', ran_fail:'Did not run - see the answer.', saved:'Saved.', save_fail:'Not saved.',
+    confirm_run_t:'Run this automation?', confirm_run_b:'It will do its work now.', cancel:'cancel', yes:'yes',
+    ask_ph:'e.g. status of zama city', lib_ph:'book or author...', repo:'repos',
+  },
+  ur: {
+    launcher:'لانچر', works:'کام', store:'اسٹور', tools:'ٹولز',
+    automations:'آٹومیشن', settings:'سیٹنگز', master:'ماسٹر', library:'لائبریری',
+    ask:'سوال', repos:'ریپو', sub_launcher:'ہر ٹائل کی اصل حالت - http چیک سے', sub_works:'رن ٹائم فہرست - ہر کارڈ پر اصل چیک کا وقت',
+    sub_store:'ایپس کی فہرست - APK فیڈ سے', sub_tools:'سب ٹولز - نام سے تلاش', sub_auto:'روز کے کام - آخری رن کا اصل نتیجہ', sub_set:'سرور سیٹنگز - جو یہاں محفوظ ہو وہی رہے گا',
+    sub_master:'پورا ماسٹر ڈیٹا - گنتی، کام، ایجنٹس', sub_lib:'کتابیں - نام سے تلاش', sub_ask:'سوال پوچھیں - جواب ڈیٹا سے آتا ہے', sub_repos:'گٹ ہب کے سب ریپو - کوڈ سے نوٹ',
+    open:'کھولو', nolink:'لنک نہیں', run:'چلاؤ', save:'سب محفوظ کرو',
+    search:'تلاش...', ask_btn:'پوچھو', ok:'چالو', wait:'رکا',
+    bad:'بند', unk:'پتہ نہیں', loading:'لوڈ ہو رہا ہے...', no_data:'ڈیٹا نہیں آیا',
+    no_net:'انٹرنیٹ نہیں ہے - پرانا ڈیٹا دکھا رہے ہیں', lang:'زبان', refresh:'ریفریش', total:'کل',
+    empty_tiles:'کوئی ٹائل نہیں۔', empty_works:'کوئی کام نہیں۔', empty_store:'اسٹور میں ابھی کچھ نہیں۔', empty_tools:'کچھ نہیں ملا۔',
+    empty_auto:'کوئی آٹومیشن نہیں۔', empty_settings:'کوئی سیٹنگ محفوظ نہیں۔', empty_master:'ماسٹر میں کچھ نہیں۔', empty_repos:'کوئی ریپو نہیں۔',
+    last:'آخری:', never:'کبھی نہیں چلا', check:'چیک:', push:'پش:',
+    sync:'سنک:', asking:'جواب آ رہا ہے...', login_lost:'سیشن ختم ہو گیا - دوبارہ لاگ ان کریں۔', truth:'میں بنا کر نہیں بتاؤں گا۔',
+    ran_ok:'چل گیا۔', ran_fail:'نہیں چلا - جواب دیکھیں۔', saved:'محفوظ ہو گیا۔', save_fail:'محفوظ نہیں ہوا۔',
+    confirm_run_t:'آٹومیشن چلائیں؟', confirm_run_b:'یہ ابھی اپنا کام کرے گا۔', cancel:'رکو', yes:'ہاں',
+    ask_ph:'جیسے: زاما سٹی کی حالت', lib_ph:'کتاب یا مصنف...', repo:'ریپو',
+  },
 };
 let LANG = (localStorage.getItem('zlang') || 'hi');
 if (!DICT[LANG]) LANG = 'hi';
@@ -462,7 +493,8 @@ function setLang(l) {
   applyLang();
   buildTabs();
   route();
-  fetch('/api/settings', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ k: 'language', v: LANG }) }).catch(() => {});
+  fetch('/api/settings', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' 
+        }, body: JSON.stringify({ k: 'language', v: LANG }) }).catch(() => {});
   haptic();
 }
 
