@@ -109,7 +109,8 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
 .kv{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .kv .card{padding:14px}
 .kv .k{font-size:12px;color:var(--dim2);margin-bottom:4px;word-break:break-all}
-.kv .v{font-size:14px;word-break:break-word}
+.kv .v{font-size:13.5px;word-break:break-all;overflow-x:auto;white-space:nowrap;text-overflow:clip}
+.kv input.v:focus{white-space:normal;word-break:break-all}
 .ask{display:flex;gap:10px;margin-bottom:16px}
 .ask input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit}
 .ans{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;font-size:14.5px;white-space:pre-wrap}
@@ -145,10 +146,10 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
     background:rgba(8,14,24,.97);backdrop-filter:blur(14px);border-top:1px solid var(--line);
     -webkit-overflow-scrolling:touch}
   nav a{flex:0 0 auto;min-width:64px;min-height:48px;flex-direction:column;gap:3px;justify-content:center;
-    border-radius:12px;border-bottom:0;font-size:11.5px;line-height:1.35;padding:6px 10px;text-align:center}
+    border-radius:12px;border-bottom:0;font-size:11px;line-height:1.3;letter-spacing:-.2px;padding:6px 8px;text-align:center;white-space:nowrap}
   nav a.on{background:rgba(91,140,255,.16);color:#DCE7FF}
   nav a .ic{width:20px;height:20px}
-  main{padding:18px 14px 96px}
+  main{padding:18px 14px calc(84px + env(safe-area-inset-bottom))}
   .grid{grid-template-columns:1fr}
   .card{padding:14px}
   .head h2{font-size:16px}
@@ -158,6 +159,7 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
   .ask .btn{width:100%;justify-content:center}
   .search{max-width:none}
   input{font-size:16px}
+  .kv input.v{font-size:12.5px;letter-spacing:-.1px}
 }
 `;
 
@@ -309,7 +311,7 @@ function settings(box) {
     box.innerHTML = head(t('settings'), t('sub_set')) +
       (keys.length ? '<div class="kv">' + keys.map(k =>
         '<div class="card"><div class="k">' + esc(fld(k)) + ' <span style="opacity:.55">(' + esc(k) + ')</span></div>' +
-        '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
+        '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" title="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
         '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">' + t('save') + '</button></div>'
         : '<div class="empty">' + t('empty_settings') + '</div>');
     // bhasha ka control (hi / ur RTL / en) - Settings me, sabse upar
@@ -482,6 +484,8 @@ const DICT = {
 let LANG = (localStorage.getItem('zlang') || 'hi');
 if (!DICT[LANG]) LANG = 'hi';
 const t = (k) => (DICT[LANG] && DICT[LANG][k]) || DICT.hi[k] || k;
+const NAV_SHORT = { automations: { hi:'ऑटो', en:'Auto', ur:'آٹو' }, settings: { hi:'सेटिंग', en:'Set', ur:'سیٹنگ' } };
+const navLabel = (id) => (NAV_SHORT[id] && NAV_SHORT[id][LANG]) || t(id);
 const FIELD = {
   hi: { library_url:'लाइब्रेरी का पता', daily_budget:'रोज़ का बजट', language:'भाषा', timezone:'समय क्षेत्र', lang:'भाषा' },
   en: { library_url:'library URL', daily_budget:'daily budget', language:'language', timezone:'timezone', lang:'language' },
@@ -562,7 +566,7 @@ window.addEventListener('offline', netBar);
 const ROUTES = { launcher, works, store, tools, automations, settings, master, library, ask, repos };
 const TABS = [['launcher','home'],['works','grid'],['store','box'],['tools','tool'],['automations','check'],['settings','link'],['master','lock'],['library','box'],['ask','search'],['repos','app']];
 function buildTabs(){
-  $('#tabs').innerHTML = TABS.map(([id, ic]) => '<a href="#' + id + '">' + ICO(ic) + t(id) + '</a>').join('');
+  $('#tabs').innerHTML = TABS.map(([id, ic]) => '<a href="#' + id + '" title="' + t(id) + '">' + ICO(ic) + navLabel(id) + '</a>').join('');
   $('#tabs').querySelectorAll('a').forEach(a => a.addEventListener('click', () => haptic()));
 }
 function route() {
