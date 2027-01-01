@@ -8,6 +8,10 @@
  },
  "rewrites": [
   {
+   "source": "/api/cron2",
+   "destination": "/api/app"
+  },
+  {
    "source": "/app/",
    "destination": "/api/app"
   },
@@ -108,6 +112,10 @@
   {
    "path": "/api/cron",
    "schedule": "0 3 * * *"
+  },
+  {
+   "path": "/api/cron2",
+   "schedule": "0 15 * * *"
   }
  ]
 }

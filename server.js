@@ -305,8 +305,80 @@ async function autoAll(){
 const AUTO_DEFS=[
  {id:'site_status',name:'Roz site status',note:'Har site ko asli request bhej kar status DB me likhta hai (Works screen yahi dikhata hai).'},
  {id:'backup_check',name:'Roz backup check',note:'Database se judi tables ka count leta hai aur aaj ka record rakhta hai - backup ke liye sab kuch padha ja sakta hai ya nahi.'},
- {id:'daily_report',name:'Roz report',note:'Kaam ka poora hisaab: kitne live, kitne atke, kitne khule, kitne requests - ek line me.'}
+ {id:'daily_report',name:'Roz report',note:'Kaam ka poora hisaab: kitne live, kitne atke, kitne khule, kitne requests - ek line me.'},
+ {id:'repo_sync',name:'Repo sync',note:'GitHub se repo list laata hai aur /repos page me likhta hai. Din me 2-3 baar, token ke saath; fail par 15 min backoff.'}
 ];
+/* GitHub sync: token ho to usi se, warna anonymous call bhejte hi nahi (limit 60/hour hoti hai).
+   Fail hone par asli wajah rakhte hain - 401 token / 403 limit / network - aur 15 min backoff. */
+const GH_BACKOFF_MS=15*60*1000;
+async function ghMetaGet(k){try{const j=await sql('select v,ts from gh_meta where k=$1',[k]);return (j.rows||[])[0]||null;}catch(e){return null;}}
+async function ghMetaSet(k,v){try{await sql("insert into gh_meta(k,v,ts) values($1,$2,now()) on conflict (k) do update set v=$2, ts=now()",[k,String(v)]);}catch(e){}}
+async function runRepoSync(){
+  await reposTable();
+  const t0=Date.now();
+  const lastFail=await ghMetaGet('repos_sync_fail');
+  if(lastFail&&lastFail.ts){
+    const age=Date.now()-new Date(lastFail.ts).getTime();
+    if(age<GH_BACKOFF_MS){
+      return {skipped:true,reason:'backoff: pichhla try fail hua ('+String(lastFail.v||'').slice(0,70)+'), agla try '+Math.ceil((GH_BACKOFF_MS-age)/60000)+' min baad'};
+    }
+  }
+  const tok=String(process.env.GITHUB_TOKEN||'').trim();
+  const h={'accept':'application/vnd.github+json','user-agent':'zama-core-sync'};
+  if(tok)h.authorization='Bearer '+tok;
+  const old={};
+  try{const j=await sql('select id,data from gh_repos',[]);(j.rows||[]).forEach(r=>{old[r.id]=r.data||{};});}catch(e){}
+  let list=[];
+  try{
+    for(let page=1;page<=4;page++){
+      const r=await fetch('https://api.github.com/users/mohammadzama111/repos?per_page=100&page='+page+'&sort=pushed',{headers:h});
+      if(r.status===401)throw new Error('401 token galat ya expire ho gaya'+(tok?'':' - GITHUB_TOKEN env khaali hai, anonymous call nahi bheji'));
+      if(r.status===403){
+        const rem=r.headers.get('x-ratelimit-remaining'),res=r.headers.get('x-ratelimit-reset');
+        if(rem==='0'){const at=res?new Date(Number(res)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'pata nahi';throw new Error('403 GitHub limit khatam - reset '+at);}
+        throw new Error('403 GitHub ne roka (permission ya secondary limit)');
+      }
+      if(!r.ok)throw new Error('GitHub ne '+r.status+' bheja');
+      const arr=await r.json();
+      if(!Array.isArray(arr)||!arr.length)break;
+      list=list.concat(arr);
+      if(arr.length<100)break;
+    }
+  }catch(e){
+    const msg=String((e&&e.message)||e);
+    const why=/^(401|403|GitHub ne)/.test(msg)?msg:('network: '+msg);
+    await ghMetaSet('repos_sync_fail',why);
+    throw new Error(why);
+  }
+  if(!list.length){await ghMetaSet('repos_sync_fail','GitHub se khali list aayi');throw new Error('GitHub se khali list aayi');}
+  let n=0,priv=0;
+  for(const r of list){
+    const name=String(r.name||'').slice(0,120);if(!name)continue;
+    const prev=old[name]||{};
+    const d={name:name,full_name:String(r.full_name||('mohammadzama111/'+name)).slice(0,160),private:!!r.private,
+      lang:String(r.language||'').slice(0,40),desc:String(r.description||'').slice(0,300),
+      pushed_at:String(r.pushed_at||''),html_url:String(r.html_url||'').slice(0,200),
+      has_readme:(typeof prev.has_readme==='boolean'?prev.has_readme:true)};
+    await sql('insert into gh_repos(id,data,updated_at) values($1,$2::jsonb,now()) on conflict (id) do update set data=$2::jsonb, updated_at=now()',[name,JSON.stringify(d)]);
+    n++;if(d.private)priv++;
+  }
+  await ghMetaSet('repos_sync',String(Date.now()));
+  try{await sql("delete from gh_meta where k='repos_sync_fail'",[]);}catch(e){}
+  return {repos:n,private:priv,token:!!tok,ms:Date.now()-t0};
+}
+function autoSummary(id,r){
+  if(r==null||r==='')return '';
+  try{
+    const o=(typeof r==='string')?JSON.parse(r):r;
+    if(o&&o.skipped)return String(o.reason||'skip');
+    if(o&&o.error)return String(o.error).slice(0,150);
+    if(id==='repo_sync')return (o.repos||0)+' repo ('+(o.private||0)+' private)'+(o.token?'':', token ke bina')+', '+(o.ms||0)+'ms';
+    if(id==='site_status')return (o.checked||0)+' site check hui';
+    if(id==='backup_check')return (o.readable||0)+'/5 table padhi'+(o.note?' - '+o.note:'');
+    if(id==='daily_report')return 'works '+(o.works||0)+', chal rahe '+(o.run||0)+', rukhe '+(o.stuck||0)+', khule '+(o.open||0);
+  }catch(e){}
+  return String(r).slice(0,150);
+}
 async function runSiteStatus(S){
   const list=(S.data.gates||[]).map(g=>({name:g.name,host:g.host}));
   const out=[];
@@ -338,6 +410,7 @@ async function runAuto(id,S){
   if(id==='site_status')return runSiteStatus(S);
   if(id==='backup_check')return runBackupCheck();
   if(id==='daily_report')return runDailyReport(S);
+  if(id==='repo_sync')return runRepoSync();
   throw new Error('unknown automation');
 }
 const LAUNCH_EXTRA=[
@@ -683,13 +756,14 @@ module.exports=async function(req,res){
       return send(res,502,JSON.stringify({ok:false,error:'hub tak nahi pahuncha'}),'application/json');
     }
   }
-  if(p==='/api/cron'){
+  if(p==='/api/cron'||p==='/api/cron2'){
     const k=String(req.headers['authorization']||'').replace(/^Bearer\s+/i,'')||String(url.searchParams.get('k')||'');
     const want=process.env.CRON_SECRET||'';
     if(!want||k!==want)return send(res,401,'{"ok":false}','application/json');
     try{
       const S2=S;const results={};
-      for(const d of AUTO_DEFS){
+      const defs=(p==='/api/cron2')?AUTO_DEFS.filter(d=>d.id==='repo_sync'):AUTO_DEFS;
+      for(const d of defs){
         try{const r=await runAuto(d.id,S2);const w=await autoSave(d.id,'ok',JSON.stringify(r));results[d.id]={ok:true,stored:w,result:r};}
         catch(e){await autoSave(d.id,'fail',JSON.stringify({error:e.message}));results[d.id]={ok:false,error:e.message};}
       }
@@ -699,7 +773,7 @@ module.exports=async function(req,res){
   if(p==='/api/automations'&&req.method==='GET'){
     if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
     const a=await autoAll();
-    const list=AUTO_DEFS.map(d=>{const r=a.rows[d.id]||null;return {id:d.id,name:d.name,note:d.note,last:r?{ts:r.ts,status:r.status,result:r.result}:null};});
+    const list=AUTO_DEFS.map(d=>{const r=a.rows[d.id]||null;return {id:d.id,name:d.name,note:d.note,last:r?{ts:r.ts,status:r.status,result:r.result,summary:autoSummary(d.id,r.result)}:null};});
     return send(res,200,JSON.stringify({ok:true,store:a.store,automations:list}),'application/json');
   }
   if(p==='/api/automations/run'&&req.method==='POST'){

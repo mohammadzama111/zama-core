@@ -286,7 +286,7 @@ function automations(box) {
       const lastTs = a.last && a.last.ts ? when(a.last.ts) : '';
       return '<article class="card"><div class="ctop"><div class="cname"><span class="cic">' + ICO('loop') + '</span><h3>' + esc(a.name) + '</h3></div>' + pill(st) + '</div>' +
         (a.note ? '<p class="meta">' + esc(a.note) + '</p>' : '') +
-        (a.last && a.last.result ? '<p class="meta">' + esc(String(a.last.result).slice(0, 140)) + '</p>' : '') +
+        (a.last && (a.last.summary || a.last.result) ? '<p class="meta">' + esc(String(a.last.summary || a.last.result).slice(0, 160)) + '</p>' : '') +
         '<div class="foot"><span class="time">' + esc(lastTs ? t('last') + ' ' + lastTs : t('never')) + '</span>' +
         '<button class="btn" data-run="' + esc(a.id) + '">'+t('run')+'</button></div></article>';
     }).join('') + '</div>';
