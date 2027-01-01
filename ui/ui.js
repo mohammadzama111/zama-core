@@ -176,7 +176,10 @@ const when = (ts) => { try { return new Date(ts).toLocaleString(LOCALE(), { time
 const clean = (v) => (v === 0 || v === '0' || v === null || v === undefined || v === '' ? '' : v);
 
 async function api(path) {
-  const r = await fetch(path, { credentials: 'include' });
+  // Vercel par /api/* sirf kuch paths ke liye rewrite hai; baaki /r/* se api/app tak pahunchte hain
+  // (server.js: '/r/x' -> '/api/x'). Is liye sab calls /r/ se jaati hain.
+  const u = path.indexOf('/api/') === 0 ? ('/r/' + path.slice(5)) : path;
+  const r = await fetch(u, { credentials: 'include' });
   if (r.status === 401) throw new Error('login');
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
