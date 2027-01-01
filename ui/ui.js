@@ -15,6 +15,7 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   arrow: '<path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/>',
   check: '<path d="m4 12.5 5 5 11-11"/>',
+  loop: '<path d="M20 11a8 8 0 0 0-13.7-5.3L3 9"/><path d="M3 4.5V9h4.5"/><path d="M4 13a8 8 0 0 0 13.7 5.3L21 15"/><path d="M21 19.5V15h-4.5"/>',
   alert: '<path d="M12 3.5 22 20H2z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6"/>'
 };
 
@@ -564,7 +565,7 @@ window.addEventListener('offline', netBar);
 })();
 
 const ROUTES = { launcher, works, store, tools, automations, settings, master, library, ask, repos };
-const TABS = [['launcher','home'],['works','grid'],['store','box'],['tools','tool'],['automations','check'],['settings','link'],['master','lock'],['library','box'],['ask','search'],['repos','app']];
+const TABS = [['launcher','home'],['works','grid'],['store','box'],['tools','tool'],['automations','loop'],['settings','link'],['master','lock'],['library','box'],['ask','search'],['repos','app']];
 function buildTabs(){
   $('#tabs').innerHTML = TABS.map(([id, ic]) => '<a href="#' + id + '" title="' + t(id) + '">' + ICO(ic) + navLabel(id) + '</a>').join('');
   $('#tabs').querySelectorAll('a').forEach(a => a.addEventListener('click', () => haptic()));
