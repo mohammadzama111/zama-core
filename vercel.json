@@ -72,11 +72,11 @@
    "destination": "/api/app"
   },
   {
-   "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
+   "source": "/api/:path*",
    "destination": "/api/app"
   },
   {
-   "source": "/api/:path*",
+   "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
    "destination": "/api/app"
   }
  ],
