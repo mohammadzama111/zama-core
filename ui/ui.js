@@ -317,7 +317,7 @@ function settings(box) {
     langBox.innerHTML = '<div class="head" style="margin:0 0 10px"><div><h2 style="font-size:15px">' + t('lang') + '</h2></div></div>' +
       '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">' +
       [['hi', 'हिन्दी'], ['ur', 'اردو'], ['en', 'English']].map(([code, label]) =>
-        '<button class="btn' + (LANG === code ? '' : ' ghost') + '" data-lang="' + code + '" style="min-height:44px">' + label + '</button>').join('') + '</div>';
+        '<button class="btn' + (LANG === code ? '' : ' ghost') + '" data-lang="' + code + '" style="min-height:50px;min-width:100px;font-size:14.5px;line-height:2.1;padding:12px 18px">' + label + '</button>').join('') + '</div>';
     box.insertBefore(langBox, box.querySelector('.head').nextSibling);
     langBox.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
 
