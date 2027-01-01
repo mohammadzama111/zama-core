@@ -249,7 +249,7 @@ async function reposTable(){
 }
 async function reposAll(){
   await reposTable();
-  const j=await sql('select id,data from gh_repos order by id',[]);
+  const j=await sql('select id,data,updated_at from gh_repos order by id',[]);
   let at=null;
   try{const m=await sql("select ts from gh_meta where k='repos_sync'",[]);const r=(m.rows||[])[0];if(r&&r.ts)at=new Date(r.ts).toISOString();}catch(e){}
   return {rows:(j.rows||[]),at:at};
@@ -1320,14 +1320,18 @@ module.exports=async function(req,res){
     try{
       const r=await reposAll();
       const now=Date.now();
+      const syncMs=r.at?new Date(r.at).getTime():0;
       const repos=r.rows.map(function(row){
         const d=row.data||{};
+        // jis repo ka data aakhri sync se purana hai (token ka scope chhota), use saaf mark karo
+        const rowMs=row.updated_at?new Date(row.updated_at).getTime():0;
+        const stale=!!(syncMs&&rowMs&&(syncMs-rowMs)>60000);
         const note=REPO_NOTES[d.name]||{};
         return {name:d.name,full_name:d.full_name||('mohammadzama111/'+d.name),private:!!d.private,
           lang:d.lang||'',desc:d.desc||'',pushed_at:d.pushed_at||'',
           html_url:d.html_url||('https://github.com/mohammadzama111/'+d.name),
           has_readme:d.has_readme!==false,what:note.what||'',how:note.how||'',
-          live:note.live||'',backup:d.backup||''};
+          live:note.live||'',backup:d.backup||'',stale:stale};
       }).sort(function(a,b){return String(b.pushed_at).localeCompare(String(a.pushed_at));});
       return send(res,200,JSON.stringify({ok:true,synced_at:r.at,count:repos.length,repos:repos}),{'content-type':'application/json'});
     }catch(e){return send(res,500,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});}
