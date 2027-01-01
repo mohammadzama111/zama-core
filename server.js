@@ -662,6 +662,25 @@ module.exports=async function(req,res){
       return send(res,200,JSON.stringify({ok:true,generated:S.data.meta.generated,works:items,apks:S.data.apks||[]}),'application/json');
     }catch(e){return send(res,500,'{"ok":false}','application/json');}
   }
+  /* Shell ke andar se aane wale agent-registry calls. Ye do routes Hub par hain
+     (zama-work-hub/api/claim.js, api/event.js). Shell core par chalta hai, is liye
+     yahan se seedha Hub par bhej dete hain aur jawab jaisa aaya waisa wapas karte hain.
+     Isse shell me kuch badalne ki zaroorat nahi padti. */
+  if((p==='/api/claim'||p==='/api/event')&&req.method==='POST'){
+    const target='https://zama-work-hub.vercel.app'+p;
+    try{
+      const b=await readBody(req);
+      const h={'content-type':'application/json'};
+      ['authorization','x-ship-sig','x-agent-token'].forEach(function(k){if(req.headers[k])h[k]=req.headers[k];});
+      const ac=new AbortController();const to=setTimeout(function(){ac.abort();},12000);
+      const r=await fetch(target,{method:'POST',headers:h,body:JSON.stringify(b||{}),signal:ac.signal});
+      clearTimeout(to);
+      const t=await r.text();
+      return send(res,r.status,t,'application/json');
+    }catch(e){
+      return send(res,502,JSON.stringify({ok:false,error:'hub tak nahi pahuncha'}),'application/json');
+    }
+  }
   if(p==='/api/cron'){
     const k=String(req.headers['authorization']||'').replace(/^Bearer\s+/i,'')||String(url.searchParams.get('k')||'');
     const want=process.env.CRON_SECRET||'';
