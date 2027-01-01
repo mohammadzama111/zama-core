@@ -26,6 +26,8 @@ const MASTER_ONLY_JS='<script>(function(){try{TAB="master";renderNav();render();
    stays readable; the data comes through /api/tools below, which proxies the hub registry at /api/connections
    (same-origin, so the browser needs no CORS and the hub key never reaches the page). */
 const TOOLS_PAGE=require('./tools-page.js');
+const REPOS_PAGE=require('./repos-page.js');
+const REPO_NOTES=(function(){try{return require('./repo-notes.json');}catch(e){return {};}})();
 
 const DB=process.env.DATABASE_URL||'';
 let CATS=null;
@@ -233,6 +235,29 @@ async function settingsAll(){
     return LOCAL_SETTINGS;
   }
 }
+
+/* ---- GitHub repos page (/repos) ------------------------------------------
+   Data GitHub se aata hai aur Postgres me padta hai (gh_repos). Repo list haath se
+   nahi likhi jati: /api/repos/sync par jo bhi aata hai wahi page par dikhta hai.
+   "Kya hai / kaise" lines repo-notes.json me hain - wahan sirf padhi hui baat likhi hai. */
+let REPOS_TABLE=false;
+async function reposTable(){
+  if(REPOS_TABLE)return;
+  await sql('create table if not exists gh_repos(id text primary key, data jsonb not null, updated_at timestamptz not null default now())',[]);
+  await sql('create table if not exists gh_meta(k text primary key, v text not null, ts timestamptz not null default now())',[]);
+  REPOS_TABLE=true;
+}
+async function reposAll(){
+  await reposTable();
+  const j=await sql('select id,data from gh_repos order by id',[]);
+  let at=null;
+  try{const m=await sql("select ts from gh_meta where k='repos_sync'",[]);const r=(m.rows||[])[0];if(r&&r.ts)at=new Date(r.ts).toISOString();}catch(e){}
+  return {rows:(j.rows||[]),at:at};
+}
+function readBig(req){return new Promise(function(res){
+  if(req.body&&typeof req.body==='object')return res(req.body);
+  let d='';req.on('data',function(c){d+=c;if(d.length>900000){req.destroy();}});
+  req.on('end',function(){try{res(JSON.parse(d));}catch(e){res({});}});});}
 async function settingsPut(k,v){
   try{
     await sql('create table if not exists settings(k text primary key, v text)',[]);
@@ -1195,6 +1220,48 @@ module.exports=async function(req,res){
       return send(res,502,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});
     }
   }
+  if(p==='/api/repos'&&req.method==='GET'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}',{'content-type':'application/json'});
+    try{
+      const r=await reposAll();
+      const now=Date.now();
+      const repos=r.rows.map(function(row){
+        const d=row.data||{};
+        const note=REPO_NOTES[d.name]||{};
+        return {name:d.name,full_name:d.full_name||('mohammadzama111/'+d.name),private:!!d.private,
+          lang:d.lang||'',desc:d.desc||'',pushed_at:d.pushed_at||'',
+          html_url:d.html_url||('https://github.com/mohammadzama111/'+d.name),
+          has_readme:d.has_readme!==false,what:note.what||'',how:note.how||'',
+          live:note.live||'',backup:d.backup||''};
+      }).sort(function(a,b){return String(b.pushed_at).localeCompare(String(a.pushed_at));});
+      return send(res,200,JSON.stringify({ok:true,synced_at:r.at,count:repos.length,repos:repos}),{'content-type':'application/json'});
+    }catch(e){return send(res,500,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});}
+  }
+  if(p==='/api/repos/sync'&&req.method==='POST'){
+    const k=String(req.headers['authorization']||'').replace(/^Bearer\s+/i,'');
+    const okIn=valid(sess(req))||(!!process.env.CRON_SECRET&&k===process.env.CRON_SECRET);
+    if(!okIn)return send(res,401,'{"ok":false}',{'content-type':'application/json'});
+    try{
+      const b=await readBig(req);
+      const list=Array.isArray(b.repos)?b.repos:[];
+      if(!list.length)return send(res,400,'{"ok":false,"error":"repos khali"}',{'content-type':'application/json'});
+      await reposTable();
+      let n=0;
+      for(const r of list){
+        const name=String(r.name||'').slice(0,120);if(!name)continue;
+        const d={name:name,full_name:String(r.full_name||('mohammadzama111/'+name)).slice(0,160),
+          private:!!r.private,lang:String(r.lang||r.language||'').slice(0,40),
+          desc:String(r.desc||r.description||'').slice(0,300),pushed_at:String(r.pushed_at||''),
+          html_url:String(r.html_url||'').slice(0,200),has_readme:r.has_readme!==false,
+          backup:String(r.backup||'').slice(0,80)};
+        await sql('insert into gh_repos(id,data,updated_at) values($1,$2::jsonb,now()) on conflict (id) do update set data=$2::jsonb, updated_at=now()',[name,JSON.stringify(d)]);
+        n++;
+      }
+      await sql("insert into gh_meta(k,v,ts) values('repos_sync',$1,now()) on conflict (k) do update set v=$1, ts=now()",[String(Date.now())]);
+      return send(res,200,JSON.stringify({ok:true,count:n}),{'content-type':'application/json'});
+    }catch(e){return send(res,500,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});}
+  }
   if(p==='/tools')return html(res,200,appHtml(S.app.replace('</body>',TOOLS_PAGE+'</body>')));
+  if(p==='/repos'||p==='/repos/')return html(res,200,appHtml(S.app.replace('</body>',REPOS_PAGE+'</body>')));
   return html(res,200,appHtml(S.app));
 };

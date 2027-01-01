@@ -60,6 +60,14 @@
    "destination": "/api/app"
   },
   {
+   "source": "/api/repos",
+   "destination": "/api/app"
+  },
+  {
+   "source": "/api/repos/sync",
+   "destination": "/api/app"
+  },
+  {
    "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
    "destination": "/api/app"
   }

@@ -1,0 +1,242 @@
+{
+ "ahkam-seekho": {
+  "what": "Ahkam Seekho YouTube channel ke scripts aur video builder ka code (4 Dec snapshot).",
+  "how": "scripts/ me scripts-titles-hashtags, video-project/ me builder; final MP4 repo me nahi hain.",
+  "live": "https://youtube.com/@ahkamseekho"
+ },
+ "card-maker": {
+  "what": "Majlis (Muharram) poster aur nikah/aqiqa card banane wala free tool - ghar ka koi bhi banda form bharta hai.",
+  "how": "Site kholo, form bharo, print-ready card download karo.",
+  "live": "https://card-maker-nu.vercel.app"
+ },
+ "husaini-library-ingest": {
+  "what": "Husaini Library aur Ahkam Seekho ka roz ka program - ek runner (run_daily.py), do job, ek report.",
+  "how": "run_daily.py chalao; nateeja report/daily_report.md me aata hai.",
+  "live": ""
+ },
+ "husaini-library-ocr": {
+  "what": "Husaini Library ki kitabon se text nikalne ka free OCR code.",
+  "how": "Repo ke script chalao; text library API me jata hai.",
+  "live": ""
+ },
+ "ibs3d-source": {
+  "what": "Indian Bike Simulator 3D ka Godot 4.8 source (scenes, scripts, assets).",
+  "how": "Godot 4.8 me kholo, Android/browser export karo.",
+  "live": ""
+ },
+ "jarvis": {
+  "what": "Jarvis AI PWA ka poora source - static site plus kuch serverless functions, koi build step nahi.",
+  "how": "Site kholo; code padhne ke liye index.html se shuru karo.",
+  "live": "https://jarvis-sigma-lac.vercel.app"
+ },
+ "jarvis-redesign": {
+  "what": "Jarvis Outdoor Soap ki redesign page ka repo - repo khali hai (0 files), live page kisi doosre Vercel account se chal raha hai.",
+  "how": "Code yahan nahi hai; live page jarvis-redesign.vercel.app par hai.",
+  "live": "https://jarvis-redesign.vercel.app"
+ },
+ "khums-zakat": {
+  "what": "Khums aur zakat ka hisab karne wala free tool (20% aur uske do hisse).",
+  "how": "Site kholo, saal ki kamai aur kharche daalo, hissa dikh jayega.",
+  "live": "https://khums-zakat.vercel.app/"
+ },
+ "lightkhel": {
+  "what": "LightKhel - AR laser tag game: phone hi blaster, gyro aiming, drone waves aur multiplayer.",
+  "how": "Browser me phone par kholo aur point karke maaro.",
+  "live": ""
+ },
+ "majlis-card-maker": {
+  "what": "Majlis poster + nikah card maker ka poora source (team project card-maker).",
+  "how": "Deploy source hai; live site card-maker ke naam se chalti hai.",
+  "live": "https://card-maker-nu.vercel.app"
+ },
+ "masail-search": {
+  "what": "Masail Search ka source - Sistani ki Islamic Laws se ruling number ke saath jawab.",
+  "how": "Data build karke site repo me publish hota hai.",
+  "live": "https://mohammadzama111.github.io/masail-search-site/"
+ },
+ "masail-search-site": {
+  "what": "Masail Search ki live site (GitHub Pages) - masla likho, ruling number ke saath jawab.",
+  "how": "Kholo, apna masla likho, jawab ruling number ke saath aata hai.",
+  "live": "https://mohammadzama111.github.io/masail-search-site/"
+ },
+ "mohammadzama111.github.io": {
+  "what": "Bio site - GitHub Pages ka root; /store, /zama-ai, /zama-idea sab isi host par hain.",
+  "how": "Kholo; baaki pages isi host ke folder se chalte hain.",
+  "live": "https://mohammadzama111.github.io/"
+ },
+ "opengame": {
+  "what": "Game banane ka AI agent kit - Unity/Unreal, 100+ games, TapTap/WeChat/itch.io par publish.",
+  "how": "README ke steps follow karo aur apne coding agent me repo kholo.",
+  "live": ""
+ },
+ "register": {
+  "what": "is-a.dev ka fork - free .is-a.dev subdomain lene ke liye PR bhejne ka repo.",
+  "how": "Isme PR bhejte hain; asli merge is-a-dev/register me hota hai.",
+  "live": ""
+ },
+ "rickshaw-run": {
+  "what": "Rickshaw Run - chhota arcade game: sawari (hara) pakdo, traffic (laal) se bacho, meter bharao.",
+  "how": "Browser me khelo - 40 score par jeet, 3 life, 90 second.",
+  "live": ""
+ },
+ "rishta-biodata": {
+  "what": "Shaadi ka biodata (rishta) banane wala free tool - phone par form, print-ready biodata.",
+  "how": "Form bharo aur print/PDF nikalo.",
+  "live": "https://rishta-biodata.vercel.app/"
+ },
+ "spice-table": {
+  "what": "The Royal Cafe order site ka poora source (table se order).",
+  "how": "Deploy source; live the-spice-table-theta par.",
+  "live": "https://the-spice-table-theta.vercel.app/"
+ },
+ "street-empire": {
+  "what": "Street Empire ka browser build - install ke bina browser me khelne wala version.",
+  "how": "Browser me kholo aur khelo.",
+  "live": "https://zamacity.vercel.app/street-empire.html"
+ },
+ "street-empire-site": {
+  "what": "Street Empire ki website - har path canonical page par permanently redirect karta hai.",
+  "how": "Kuch karna nahi; sirf redirect ka kaam hai.",
+  "live": "https://zamacity.vercel.app/street-empire.html"
+ },
+ "the-spice-table-restaurant": {
+  "what": "Royal Cafe / Spice Table restaurant site ka snapshot; live-royal-cafe/ me production ka copy.",
+  "how": "live-royal-cafe/ folder asli live site ka copy hai - wahin se padho.",
+  "live": "https://the-spice-table-theta.vercel.app/"
+ },
+ "ustad-e-shayari": {
+  "what": "Ustad-e-Sheri ka source - sher, unka asal (verified) aur makhaz ke saath.",
+  "how": "Site kholo, lafz likho, sher aur asal dono dikhte hain.",
+  "live": "https://ustad-e-shayari.vercel.app"
+ },
+ "zama-agents": {
+  "what": "Zama ke specialist AI agent personas (games, websites, Shia library, reels, phone assistant).",
+  "how": "Padho aur copy karo - koi runtime ya API nahi.",
+  "live": ""
+ },
+ "zama-ai": {
+  "what": "Zama AI / Zama Assistant - free-model gateway wala AI page (tools se jawab).",
+  "how": "Kholo aur sawal poocho.",
+  "live": "https://mohammadzama111.github.io/zama-ai/"
+ },
+ "zama-apps": {
+  "what": "Sites ke liye Android app wrappers ka repo - abhi isme sirf .gitignore hai, code nahi.",
+  "how": "Code yahan nahi; app source zama-assistant-app aur zama-edit-source me hai.",
+  "live": ""
+ },
+ "zama-archive": {
+  "what": "Har kaam ka permanent dated record - works/ folder me ek kaam, uska poora hisaab.",
+  "how": "Naya kaam aaye to works/ me folder; site zama-archive par padho.",
+  "live": "https://zama-archive.vercel.app/"
+ },
+ "zama-assistant-app": {
+  "what": "Zama Assistant ka Android wrapper (Capacitor) plus site/ folder ka web app aur AI gateway.",
+  "how": "GitHub Actions APK banata hai; site/ Vercel par chalti hai.",
+  "live": "https://zama-assistant.vercel.app/"
+ },
+ "zama-backup": {
+  "what": "Roz ka backup repo - JSON hisaab aur tar.gz (29, 30, 31 Dec ke snapshots).",
+  "how": "Sabse naya stamp uthao; JSON me kaun si site, kitni files, kitne bytes.",
+  "live": ""
+ },
+ "zama-backups": {
+  "what": "4 Dec 2026 ka purana backup (sites/ folders me project copies).",
+  "how": "Purana snapshot hai; naya backup zama-backup repo me jata hai.",
+  "live": ""
+ },
+ "zama-builds": {
+  "what": "APK builds - ek folder per app (ibs3d, street-empire, zama-ai).",
+  "how": "Folder kholo aur APK download karo.",
+  "live": ""
+ },
+ "zama-caller": {
+  "what": "Zama Caller - call aaye to naam bolta hai (Android app v2.1 ka page + APK).",
+  "how": "Page se APK lo, phone par install karo.",
+  "live": ""
+ },
+ "zama-core": {
+  "what": "Zama Core - login ke peeche poora dashboard; ye repo page bhi isi app ka hissa hai.",
+  "how": "zama-core.vercel.app kholo, Work Hub wala password daalo.",
+  "live": "https://zama-core.vercel.app"
+ },
+ "zama-designs": {
+  "what": "Zama Designs ka kaam - 9 portfolio graphics aur DP options (4 Dec snapshot).",
+  "how": "Files dekho; poora 28-design set abhi backup nahi hua.",
+  "live": ""
+ },
+ "zama-direct-dl": {
+  "what": "MZ Player - link se video/audio download karne wala page (Render par Python).",
+  "how": "Link paste karo aur download karo.",
+  "live": "https://zama-direct-dl.onrender.com/"
+ },
+ "zama-edit-source": {
+  "what": "Zama Edit - apna Android video editor (Kotlin + Jetpack Compose, offline, low-end phone ke liye).",
+  "how": "Android Studio me kholo aur APK banao.",
+  "live": ""
+ },
+ "zama-idea": {
+  "what": "Roz ka Idea Engine - roz naye ideas ka chhota page, koi login nahi.",
+  "how": "Kholo, roz ka idea padho.",
+  "live": "https://mohammadzama111.github.io/zama-idea/"
+ },
+ "zama-pc": {
+  "what": "Bina sudo apne Linux par root wala portable Ubuntu - PC agent (shell scripts).",
+  "how": "Repo clone karke script chalao; control web se zama-pc-web par.",
+  "live": ""
+ },
+ "zama-pc-web": {
+  "what": "PC ko website se chalane wala chat page - phone se likho, command PC par chale.",
+  "how": "Render par live; PC par pc-cloud.py chalao phir site par login karo.",
+  "live": "https://zama-pc-web.onrender.com/"
+ },
+ "zama-prompts": {
+  "what": "Har prompt, blueprint, spec aur reference image ka dated archive - ek kaam, ek folder.",
+  "how": "Naya prompt aaye to folder me daalo; padhne ke liye kholo.",
+  "live": ""
+ },
+ "zama-share": {
+  "what": "File share app - link se file bhejo, /app/ par download page (APK 0.7.4).",
+  "how": "zama-share.vercel.app kholo, file upload karo, link bhejo.",
+  "live": "https://zama-share.vercel.app"
+ },
+ "zama-shia-book-library": {
+  "what": "Shia books library ka code; site58/ current live EdgeOne site ka code hai.",
+  "how": "site58/ se shuru karo; books repo me nahi hain.",
+  "live": "https://zama-shai-book-library.edgeone.app"
+ },
+ "zama-studio": {
+  "what": "Zama Studio - sab kaam ka private app; data hub se roz rebuild hota hai.",
+  "how": "zama-studio.vercel.app kholo, hub wala password.",
+  "live": "https://zama-studio.vercel.app"
+ },
+ "zama-studio-app-redirect": {
+  "what": "Sirf redirect repo - har path 301 ho kar zama-studio.vercel.app par jata hai.",
+  "how": "Kuch karna nahi; purane links ko sahi host par bhejta hai.",
+  "live": "https://zama-studio.vercel.app"
+ },
+ "zama-tools": {
+  "what": "Free tools ka ek page - har tool phone par chalta hai.",
+  "how": "Kholo; registry me ise zama-tools-app ke naam se dekha jata hai.",
+  "live": "https://mohammadzama111.github.io/zama-tools/"
+ },
+ "zama-updater": {
+  "what": "Android apps ke liye ek hi update mechanism - version.json padh kar naya build offer karta hai.",
+  "how": "App me daalo aur site par version.json rakho.",
+  "live": ""
+ },
+ "zama-work-hub": {
+  "what": "Work Hub ka source - sab kaam ka page, registry API aur backup download.",
+  "how": "Hub live hai; kaam lib/data.json me likhe jate hain.",
+  "live": "https://zama-work-hub.vercel.app"
+ },
+ "zamaos": {
+  "what": "Zama OS - chhote offline-friendly tools ka page (privacy/terms/contact + APK).",
+  "how": "zamaos.vercel.app kholo; push par Vercel khud deploy karta hai.",
+  "live": "https://zamaos.vercel.app/"
+ },
+ "zamacity": {
+  "what": "Zama City game aur Street Empire rebuild ka kaam (game + api/backend).",
+  "how": "zamacity.vercel.app par khelo; Street Empire ka page alag hai.",
+  "live": "https://zamacity.vercel.app"
+ }
+}
