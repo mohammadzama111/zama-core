@@ -1284,5 +1284,9 @@ module.exports=async function(req,res){
   }
   if(p==='/tools')return html(res,200,appHtml(S.app.replace('</body>',TOOLS_PAGE+'</body>')));
   if(p==='/repos'||p==='/repos/')return html(res,200,appHtml(S.app.replace('</body>',REPOS_PAGE+'</body>')));
+  /* Naya UI (UI_V2=1) - purana shell.enc fallback rehta hai. Jab tak verify na ho, flag off. */
+  if(process.env.UI_V2==='1'){
+    try{const ui=require('./ui/ui.js');return html(res,200,ui.html);}catch(e){console.error('ui v2: '+e.message);}
+  }
   return html(res,200,appHtml(S.app));
 };
