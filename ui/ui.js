@@ -298,7 +298,7 @@ function automations(box) {
       const id = b.getAttribute('data-run');
       confirmSheet(t('confirm_run_t'), t('confirm_run_b'), () => {
         b.disabled = true; b.textContent = 'chal raha...';
-        fetch('/api/automations/run', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+        fetch('/r/automations/run', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
           .then(r => r.json()).then(j => { toast(j && j.ok ? t('ran_ok') : t('ran_fail')); draw(); })
           .catch(() => { toast(t('ran_fail')); b.disabled = false; b.textContent = t('run'); });
       });
@@ -331,7 +331,7 @@ function settings(box) {
     if (save) save.addEventListener('click', () => {
       const rows = Array.from(box.querySelectorAll('input[data-k]'));
       save.disabled = true;
-      Promise.all(rows.map(i => fetch('/api/settings', {
+      Promise.all(rows.map(i => fetch('/r/settings', {
         method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ k: i.getAttribute('data-k'), v: i.value })
       }).then(r => r.ok))).then(ok => {
@@ -381,7 +381,7 @@ function ask(box) {
     const q = $('#aq').value.trim();
     if (!q) return;
     $('#aa').innerHTML = '<div class="ans">jawab aa raha hai...</div>';
-    fetch('/api/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })
+    fetch('/r/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })
       .then(r => r.json()).then(j => {
         const txt = j.answer || j.reply || j.text || (j.ok ? JSON.stringify(j) : t('no_data'));
         $('#aa').innerHTML = '<div class="ans">' + esc(txt) + '</div>';
@@ -507,7 +507,7 @@ function setLang(l) {
   applyLang();
   buildTabs();
   route();
-  fetch('/api/settings', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' 
+  fetch('/r/settings', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' 
         }, body: JSON.stringify({ k: 'language', v: LANG }) }).catch(() => {});
   haptic();
 }
