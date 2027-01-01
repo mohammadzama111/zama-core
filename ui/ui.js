@@ -283,11 +283,11 @@ function automations(box) {
     const list = j.automations || [];
     $('#ag').innerHTML = '<div class="grid">' + list.map(a => {
       const st = a.last ? (a.last.status === 'ok' ? 'ok' : 'bad') : 'unk';
-      const t = a.last && a.last.ts ? when(a.last.ts) : '';
-      return '<article class="card"><div class="ctop"><div class="cname"><span class="cic">' + ICO('check') + '</span><h3>' + esc(a.name) + '</h3></div>' + pill(st) + '</div>' +
+      const lastTs = a.last && a.last.ts ? when(a.last.ts) : '';
+      return '<article class="card"><div class="ctop"><div class="cname"><span class="cic">' + ICO('loop') + '</span><h3>' + esc(a.name) + '</h3></div>' + pill(st) + '</div>' +
         (a.note ? '<p class="meta">' + esc(a.note) + '</p>' : '') +
         (a.last && a.last.result ? '<p class="meta">' + esc(String(a.last.result).slice(0, 140)) + '</p>' : '') +
-        '<div class="foot"><span class="time">' + esc(t ? t('last') + ' ' + t : t('never')) + '</span>' +
+        '<div class="foot"><span class="time">' + esc(lastTs ? t('last') + ' ' + lastTs : t('never')) + '</span>' +
         '<button class="btn" data-run="' + esc(a.id) + '">'+t('run')+'</button></div></article>';
     }).join('') + '</div>';
     if (!list.length) $('#ag').innerHTML = '<div class="empty">' + t('empty_auto') + '</div>';
