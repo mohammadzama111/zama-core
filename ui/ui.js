@@ -95,6 +95,20 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 20p
   border:1px solid rgba(91,140,255,.24);transition:background .16s,transform .16s}
 .go:hover{background:rgba(91,140,255,.2);transform:translateX(1px)}
 .go .ic{width:15px;height:15px}
+.nolink{font-size:12px;color:var(--dim2);padding:7px 11px;border-radius:10px;border:1px dashed var(--line2)}
+.btn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#C7D8FF;
+  padding:8px 12px;border-radius:10px;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.24);
+  cursor:pointer;font-family:inherit;transition:background .16s}
+.btn:hover{background:rgba(91,140,255,.2)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;border-color:var(--line2);color:var(--dim)}
+.kv{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.kv .card{padding:14px}
+.kv .k{font-size:12px;color:var(--dim2);margin-bottom:4px;word-break:break-all}
+.kv .v{font-size:14px;word-break:break-word}
+.ask{display:flex;gap:10px;margin-bottom:16px}
+.ask input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;font-size:14.5px;white-space:pre-wrap}
 
 .note{color:var(--dim);font-size:13px;margin:0 0 14px}
 .empty{background:var(--card);border:1px dashed var(--line2);border-radius:var(--r);
@@ -150,11 +164,13 @@ function card(o) {
   const meta = bits.length ? bits.join(' · ') : '';
   return '<article class="card">' +
     '<div class="ctop"><div class="cname"><span class="cic">' + ICO(icon) + '</span><h3>' + esc(o.name || '(benaam)') + '</h3></div>' +
-    pill(o.state) + '</div>' +
+    (o.state === false ? '' : pill(o.state)) + '</div>' +
     (meta ? '<p class="meta">' + meta + '</p>' : '') +
     (o.note ? '<p class="meta">' + esc(o.note) + '</p>' : '') +
     '<div class="foot"><span class="time">' + esc(o.time || '') + '</span>' +
-    (o.url ? '<a class="go" href="' + esc(o.url) + '" target="_blank" rel="noopener">kholo ' + ICO('arrow') + '</a>' : '') +
+    (o.url
+      ? '<a class="go" href="' + esc(o.url) + '" target="_blank" rel="noopener">kholo ' + ICO('arrow') + '</a>'
+      : (o.action || '<span class="nolink">link nahi</span>')) +
     '</div></article>';
 }
 
@@ -225,8 +241,147 @@ function tools(box) {
   }).catch(e => fail(box, e));
 }
 
-const ROUTES = { launcher, works, store, tools };
-const TABS = [['launcher', 'home', 'Launcher'], ['works', 'grid', 'Works'], ['store', 'box', 'Store'], ['tools', 'tool', 'Tools']];
+
+function automations(box) {
+  box.innerHTML = head('Automations', 'roz ke kaam - aakhri run ka asli natija') + '<div id="ag">' + skel(4) + '</div>';
+  const draw = () => api('/api/automations').then(j => {
+    const list = j.automations || [];
+    $('#ag').innerHTML = '<div class="grid">' + list.map(a => {
+      const st = a.last ? (a.last.status === 'ok' ? 'ok' : 'bad') : 'unk';
+      const t = a.last && a.last.ts ? when(a.last.ts) : '';
+      return '<article class="card"><div class="ctop"><div class="cname"><span class="cic">' + ICO('check') + '</span><h3>' + esc(a.name) + '</h3></div>' + pill(st) + '</div>' +
+        (a.note ? '<p class="meta">' + esc(a.note) + '</p>' : '') +
+        (a.last && a.last.result ? '<p class="meta">' + esc(String(a.last.result).slice(0, 140)) + '</p>' : '') +
+        '<div class="foot"><span class="time">' + esc(t ? 'last: ' + t : 'kabhi nahi chala') + '</span>' +
+        '<button class="btn" data-run="' + esc(a.id) + '">chalao</button></div></article>';
+    }).join('') + '</div>';
+    if (!list.length) $('#ag').innerHTML = '<div class="empty">Koi automation nahi.</div>';
+    box.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-run');
+      confirmSheet('Automation chalao?', 'Ye abhi chal kar apna kaam karega.', () => {
+        b.disabled = true; b.textContent = 'chal raha...';
+        fetch('/api/automations/run', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+          .then(r => r.json()).then(j => { toast(j && j.ok ? 'Chal gaya.' : 'Nahi chala - jawab dekho.'); draw(); })
+          .catch(() => { toast('Nahi chala.'); b.disabled = false; b.textContent = 'chalao'; });
+      });
+    }));
+  }).catch(e => fail(box, e));
+  draw();
+}
+
+function settings(box) {
+  box.innerHTML = head('Settings', 'server-side settings - jo yahan bachaoge wahi rahega') + '<div id="sg">' + skel(4) + '</div>';
+  api('/api/settings').then(j => {
+    const o = j.settings || {};
+    const keys = Object.keys(o);
+    box.innerHTML = head('Settings', 'server-side settings - jo yahan bachaoge wahi rahega') +
+      (keys.length ? '<div class="kv">' + keys.map(k =>
+        '<div class="card"><div class="k">' + esc(k) + '</div>' +
+        '<input class="v" data-k="' + esc(k) + '" value="' + esc(o[k]) + '" style="width:100%;background:transparent;border:0;color:inherit;font:inherit;outline:none">' +
+        '</div>').join('') + '</div><div style="margin-top:14px"><button class="btn" id="ssave">sab save karo</button></div>'
+        : '<div class="empty">Koi setting save nahi hai.</div>');
+    const save = $('#ssave');
+    if (save) save.addEventListener('click', () => {
+      const rows = Array.from(box.querySelectorAll('input[data-k]'));
+      save.disabled = true;
+      Promise.all(rows.map(i => fetch('/api/settings', {
+        method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ k: i.getAttribute('data-k'), v: i.value })
+      }).then(r => r.ok))).then(ok => {
+        save.disabled = false;
+        toast(ok.every(Boolean) ? 'Save ho gaya.' : 'Kuch save nahi hue.');
+      }).catch(() => { save.disabled = false; toast('Save nahi hua.'); });
+    });
+  }).catch(e => fail(box, e));
+}
+
+function master(box) {
+  box.innerHTML = head('Master', 'poora master data - counts, works, agents') + '<div id="mg">' + skel(3) + '</div>';
+  api('/api/master').then(j => {
+    const c = j.counts || {};
+    const stats = '<div class="stats">' + Object.keys(c).map(k => '<span class="stat">' + esc(k) + ': ' + esc(c[k]) + '</span>').join('') + '</div>';
+    const works = (j.works || []).slice(0, 60);
+    box.innerHTML = head('Master', 'poora master data - counts, works, agents', stats) +
+      '<div class="grid">' + works.map(w => card({
+        name: w.name || w.id, state: w.state || false, icon: 'grid',
+        line1: w.kind || w.cat, note: w.note || w.desc, url: w.url
+      })).join('') + '</div>';
+    if (!works.length) $('#mg').innerHTML = '<div class="empty">Master me kuch nahi.</div>';
+  }).catch(e => fail(box, e));
+}
+
+function library(box) {
+  box.innerHTML = head('Library', 'kitabein - naam se search') +
+    '<div class="search">' + ICO('search') + '<input id="lq" placeholder="kitaab ya musannif..." autocomplete="off"></div><div id="lg">' + skel(6) + '</div>';
+  const draw = (q) => api('/api/library?limit=40' + (q ? '&q=' + encodeURIComponent(q) : '')).then(j => {
+    const books = j.books || j.items || j.results || [];
+    $('#lg').innerHTML = '<div class="grid">' + books.map(b => card({
+      name: b.title || b.name, state: false, icon: 'box',
+      line1: b.author || b.musannif, note: b.cat || b.category, url: b.url || b.link
+    })).join('') + '</div>';
+    if (!books.length) $('#lg').innerHTML = '<div class="empty">Kuch nahi mila.</div>';
+  }).catch(e => fail(box, e));
+  draw('');
+  let t = null;
+  $('#lq').addEventListener('input', e => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => draw(v), 350); });
+}
+
+function ask(box) {
+  box.innerHTML = head('Ask', 'sawaal poochho - jawab data se aata hai') +
+    '<div class="ask"><input id="aq" placeholder="jaise: zama city ka status" autocomplete="off"><button class="btn" id="ab">poochho</button></div>' +
+    '<div id="aa"></div>';
+  const go = () => {
+    const q = $('#aq').value.trim();
+    if (!q) return;
+    $('#aa').innerHTML = '<div class="ans">jawab aa raha hai...</div>';
+    fetch('/api/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })
+      .then(r => r.json()).then(j => {
+        const txt = j.answer || j.reply || j.text || (j.ok ? JSON.stringify(j) : 'Jawab nahi aaya.');
+        $('#aa').innerHTML = '<div class="ans">' + esc(txt) + '</div>';
+      }).catch(() => { $('#aa').innerHTML = '<div class="err">' + ICO('alert') + '<div>Jawab nahi aaya. Ye jhooth nahi bolunga.</div></div>'; });
+  };
+  $('#ab').addEventListener('click', go);
+  $('#aq').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+}
+
+function repos(box) {
+  box.innerHTML = head('Repos', 'GitHub ke saare repo - note code se') + '<div id="rg">' + skel(6) + '</div>';
+  api('/api/repos').then(j => {
+    const rs = j.repos || [];
+    box.innerHTML = head('Repos', 'GitHub ke saare repo - note code se',
+      '<div class="stats"><span class="stat">' + rs.length + ' repo</span>' + (j.synced_at ? '<span class="stat">sync: ' + esc(when(j.synced_at)) + '</span>' : '') + '</div>') +
+      '<div class="grid">' + rs.map(r => card({
+        name: r.name, state: 'ok', icon: 'app', line1: r.lang + (r.private ? ' · private' : ''),
+        note: r.what || r.desc, url: r.html_url, time: r.pushed_at ? 'push: ' + when(r.pushed_at) : ''
+      })).join('') + '</div>';
+    if (!rs.length) $('#rg').innerHTML = '<div class="empty">Koi repo nahi.</div>';
+  }).catch(e => fail(box, e));
+}
+
+function confirmSheet(title, body, onYes) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:99;padding:20px';
+  d.innerHTML = '<div style="max-width:360px;width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:16px;padding:18px">' +
+    '<h3 style="margin:0 0 6px;font-size:16px">' + esc(title) + '</h3>' +
+    '<p style="margin:0 0 16px;color:var(--dim);font-size:13.5px">' + esc(body) + '</p>' +
+    '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" data-no>ruko</button><button class="btn" data-yes>haan</button></div></div>';
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.hasAttribute('data-no')) d.remove();
+    if (e.target.hasAttribute('data-yes')) { d.remove(); if (onYes) onYes(); }
+  });
+  document.body.appendChild(d);
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line2);color:var(--txt);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:120';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+const ROUTES = { launcher, works, store, tools, automations, settings, master, library, ask, repos };
+const TABS = [['launcher','home','Launcher'],['works','grid','Works'],['store','box','Store'],['tools','tool','Tools'],['automations','check','Automations'],['settings','link','Settings'],['master','lock','Master'],['library','box','Library'],['ask','search','Ask'],['repos','app','Repos']];
 function route() {
   const name = (location.hash || '#launcher').slice(1);
   const fn = ROUTES[name] || launcher;
