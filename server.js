@@ -323,7 +323,7 @@ async function runRepoSync(){
       return {skipped:true,reason:'backoff: pichhla try fail hua ('+String(lastFail.v||'').slice(0,70)+'), agla try '+Math.ceil((GH_BACKOFF_MS-age)/60000)+' min baad'};
     }
   }
-  const tok=String(process.env.GITHUB_TOKEN||'').trim();
+  const tok=String(process.env.GITHUB_TOKEN_REPO||process.env.GITHUB_TOKEN||'').trim();
   const h={'accept':'application/vnd.github+json','user-agent':'zama-core-sync'};
   if(tok)h.authorization='Bearer '+tok;
   const old={};
