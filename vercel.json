@@ -74,6 +74,10 @@
   {
    "source": "/((?!api/|shell\\.enc|zamacore-latest\\.apk|icons/).*)",
    "destination": "/api/app"
+  },
+  {
+   "source": "/api/:path*",
+   "destination": "/api/app"
   }
  ],
  "headers": [
