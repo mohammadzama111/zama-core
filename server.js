@@ -143,6 +143,17 @@ async function shell(req){
       d.setAuthTag(Buffer.from(box.ct,'base64').slice(-16));
       const pt=Buffer.concat([d.update(Buffer.from(box.ct,'base64').slice(0,-16)),d.final()]);
       SHELL=JSON.parse(pt.toString('utf8'));
+      /* Shell ke andar baked works list chhoti reh jati hai (shell.enc Master ke pipeline se banta hai).
+         Yahan repo ki apni list se missing works jodte hain - master.json ko chhue bina.
+         Isse /r/works, launcher aur roz ka site_status check sab me ye works aa jate hain. */
+      try{
+        const extra=require('./works-extra.json');
+        if(Array.isArray(extra)&&SHELL&&SHELL.data){
+          SHELL.data.products=SHELL.data.products||[];
+          const have=new Set(SHELL.data.products.map(function(p){return String(p&&p.name||'').toLowerCase();}));
+          extra.forEach(function(p){ if(p&&p.name&&!have.has(String(p.name).toLowerCase())) SHELL.data.products.push(p); });
+        }
+      }catch(e){}
       return SHELL;
     }catch(e){ last=e; }
   }

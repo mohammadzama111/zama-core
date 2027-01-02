@@ -1,0 +1,8 @@
+[
+ {"name":"Khums aur Zakat","kind":"site","url":"https://khums-zakat.vercel.app/","state":"live","note":"Khums aur zakat ka hisab, source ke saath","checked":""},
+ {"name":"Card Maker (Majlis / Nikah)","kind":"site","url":"https://card-maker-nu.vercel.app/","state":"live","note":"Majlis poster aur nikah card banane wala tool","checked":""},
+ {"name":"Badmaash Games","kind":"site","url":"https://badmaash-games.vercel.app/","state":"live","note":"9 desi games ka portal","checked":""},
+ {"name":"Ustad-e-Shayari","kind":"site","url":"https://ustad-e-shayari.vercel.app/","state":"live","note":"Urdu lafz, uske asal aur makhaz ke saath","checked":""},
+ {"name":"Rishta Biodata","kind":"site","url":"https://rishta-biodata.vercel.app/","state":"live","note":"Shaadi ka biodata banane wala tool","checked":""},
+ {"name":"Zama Archive","kind":"site","url":"https://zama-archive.vercel.app/","state":"live","note":"Har kaam ka permanent dated record (login ke peeche)","checked":""}
+]

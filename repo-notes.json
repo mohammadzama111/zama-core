@@ -238,5 +238,10 @@
   "what": "Zama City game aur Street Empire rebuild ka kaam (game + api/backend).",
   "how": "zamacity.vercel.app par khelo; Street Empire ka page alag hai.",
   "live": "https://zamacity.vercel.app"
+ },
+ "zama-desktop": {
+  "what": "Phone ke andar PC jaisa desktop - ek APK; icons, taskbar, windows, files, terminal, notes, calculator; internet ke bina chalta hai.",
+  "how": "build.sh (aapt2 + javac + d8, Gradle nahi) se APK; GitHub Actions workflow bhi hai.",
+  "live": ""
  }
 }
