@@ -317,7 +317,8 @@ const AUTO_DEFS=[
  {id:'site_status',name:'Roz site status',note:'Har site ko asli request bhej kar status DB me likhta hai (Works screen yahi dikhata hai).'},
  {id:'backup_check',name:'Roz backup check',note:'Database se judi tables ka count leta hai aur aaj ka record rakhta hai - backup ke liye sab kuch padha ja sakta hai ya nahi.'},
  {id:'daily_report',name:'Roz report',note:'Kaam ka poora hisaab: kitne live, kitne atke, kitne khule, kitne requests - ek line me.'},
- {id:'repo_sync',name:'Repo sync',note:'GitHub se repo list laata hai aur /repos page me likhta hai. Din me 2-3 baar, token ke saath; fail par 15 min backoff.'}
+ {id:'repo_sync',name:'Repo sync',note:'GitHub se repo list laata hai aur /repos page me likhta hai. Din me 2-3 baar, token ke saath; fail par 15 min backoff.'},
+ {id:'repo_notes',name:'Repo notes',note:'Naya repo aane par uska README aur files padh kar "ye kya hai / kaise use karein" line banata hai. Jo samajh na aaye, saaf likhta hai - andaza nahi.'}
 ];
 /* GitHub sync: token ho to usi se, warna anonymous call bhejte hi nahi (limit 60/hour hoti hai).
    Fail hone par asli wajah rakhte hain - 401 token / 403 limit / network - aur 15 min backoff. */
@@ -375,7 +376,80 @@ async function runRepoSync(){
   }
   await ghMetaSet('repos_sync',String(Date.now()));
   try{await sql("delete from gh_meta where k='repos_sync_fail'",[]);}catch(e){}
-  return {repos:n,private:priv,token:!!tok,ms:Date.now()-t0};
+  let notes=null;
+  try{notes=await runRepoNotes();}catch(e){notes={error:String((e&&e.message)||e)};}
+  return {repos:n,private:priv,token:!!tok,ms:Date.now()-t0,notes:notes};
+}
+/* Repo notes: jo repo repo-notes.json me nahi hai, uska README aur files padh kar
+   "ye kya hai / kaise use karein" line banata hai. Naam se andaza nahi - sirf jo padha
+   hai wahi likhta hai, aur samajh na aaye to saaf likhta hai ki samajh nahi aaya. */
+const NOTE_BATCH=4;
+function ghHead(tok){const h={'accept':'application/vnd.github+json','user-agent':'zama-core-notes'};if(tok)h.authorization='Bearer '+tok;return h;}
+async function ghText(url,h){
+  try{const r=await fetch(url,{headers:h});if(!r.ok)return '';return (await r.text()).slice(0,20000);}catch(e){return '';}
+}
+function cleanReadme(md){
+  const t=String(md||'').replace(/<!--[\s\S]*?-->/g,'');
+  const keep=[];
+  for(const ln of t.split(/\r?\n/)){
+    const s=ln.trim();
+    if(!s)continue;
+    if(/^\[!\[|^!\[|^<img|^<p|^<div|^<a |^<\/?picture/.test(s))continue;
+    if(/^[=\-]{3,}$/.test(s))continue;
+    if(/^#/.test(s)&&keep.length<1)continue;
+    keep.push(s);
+    if(keep.length>=5)break;
+  }
+  return keep.join(' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[*_`>#]/g,'').replace(/\s+/g,' ').trim();
+}
+function readmeHow(md){
+  const m=String(md||'').match(/^#{1,4}\s*(install|installation|setup|chalana|chalane|run|usage|use|kaise|quick ?start)[^\n]*\n([\s\S]{0,700})/im);
+  if(!m)return '';
+  const body=m[2];
+  const code=body.match(/```[^\n]*\n([\s\S]{0,320}?)```/);
+  const txt=(code?code[1]:(body.split(/\n\s*\n/)[0]||'')).replace(/\s+/g,' ').trim();
+  return txt?txt.slice(0,180):'';
+}
+async function runRepoNotes(){
+  const r=await reposAll();
+  const tok=String(process.env.GITHUB_TOKEN_REPO||process.env.GITHUB_TOKEN||'').trim();
+  const h=ghHead(tok);
+  let made=0,unsure=0,left=0,fail=0;
+  for(const row of (r.rows||[])){
+    const d=row.data||{};
+    const name=String(d.name||row.id||'');
+    if(!name)continue;
+    if(REPO_NOTES[name])continue;              // haath se likha note pehle
+    if(d.note_auto&&d.note_auto.what)continue; // pehle bana hua
+    if(made+unsure>=NOTE_BATCH){left++;continue;}
+    try{
+      const full=d.full_name||('mohammadzama111/'+name);
+      const raw=Object.assign({},h,{'accept':'application/vnd.github.raw'});
+      const readme=await ghText('https://api.github.com/repos/'+full+'/readme',raw);
+      let what=cleanReadme(readme), how=readmeHow(readme), src='readme';
+      if(!what&&d.desc){what=String(d.desc).slice(0,240);src='desc';}
+      if(!how){
+        const pkg=await ghText('https://api.github.com/repos/'+full+'/contents/package.json',raw);
+        if(pkg){try{const j=JSON.parse(pkg);const sc=j.scripts||{};how=sc.start?'npm install && npm start':(sc.dev?'npm install && npm run dev':'npm install');src=src||'pkg';}catch(e){}}
+      }
+      if(!how){
+        const req=await ghText('https://api.github.com/repos/'+full+'/contents/requirements.txt',raw);
+        if(req)how='pip install -r requirements.txt';
+      }
+      if(!how){
+        const dk=await ghText('https://api.github.com/repos/'+full+'/contents/Dockerfile',raw);
+        if(dk)how='docker build . && docker run (port Dockerfile me)';
+      }
+      if(!how)how='README me chalane ka tarika nahi likha';
+      if(!what){what='Samajh nahi aaya - README aur description dono me saaf nahi likha';unsure++;}
+      else made++;
+      const nd=Object.assign({},d,{note_auto:{what:what.slice(0,300),how:how.slice(0,200),src:src,ts:new Date().toISOString()}});
+      await sql('insert into gh_repos(id,data,updated_at) values($1,$2::jsonb,now()) on conflict (id) do update set data=$2::jsonb',[name,JSON.stringify(nd)]);
+    }catch(e){fail++;}
+  }
+  const msg=(made+unsure)+' repo ka note bana ('+made+' padh kar, '+unsure+' me samajh nahi aaya)'+(left?(', '+left+' baaki agle run me'):'')+(fail?(', '+fail+' fail'):'');
+  await autoSave('repo_notes','ok',JSON.stringify({made:made,unsure:unsure,left:left,fail:fail,msg:msg}));
+  return {made:made,unsure:unsure,left:left,fail:fail,msg:msg};
 }
 function autoSummary(id,r){
   if(r==null||r==='')return '';
@@ -422,6 +496,7 @@ async function runAuto(id,S){
   if(id==='backup_check')return runBackupCheck();
   if(id==='daily_report')return runDailyReport(S);
   if(id==='repo_sync')return runRepoSync();
+  if(id==='repo_notes')return runRepoNotes();
   throw new Error('unknown automation');
 }
 const LAUNCH_EXTRA=[
@@ -1337,11 +1412,14 @@ module.exports=async function(req,res){
         // jis repo ka data aakhri sync se purana hai (token ka scope chhota), use saaf mark karo
         const rowMs=row.updated_at?new Date(row.updated_at).getTime():0;
         const stale=!!(syncMs&&rowMs&&(syncMs-rowMs)>60000);
-        const note=REPO_NOTES[d.name]||{};
+        const hand=REPO_NOTES[d.name]||null;
+        const autoN=(!hand&&d.note_auto&&d.note_auto.what)?d.note_auto:null;
+        const note=hand||autoN||{};
+        const note_src=hand?'hand':(autoN?'auto':'');
         return {name:d.name,full_name:d.full_name||('mohammadzama111/'+d.name),private:!!d.private,
           lang:d.lang||'',desc:d.desc||'',pushed_at:d.pushed_at||'',
           html_url:d.html_url||('https://github.com/mohammadzama111/'+d.name),
-          has_readme:d.has_readme!==false,what:note.what||'',how:note.how||'',
+          has_readme:d.has_readme!==false,what:note.what||'',how:note.how||'',note_src:note_src,
           live:note.live||'',backup:d.backup||'',stale:stale};
       }).sort(function(a,b){return String(b.pushed_at).localeCompare(String(a.pushed_at));});
       return send(res,200,JSON.stringify({ok:true,synced_at:r.at,count:repos.length,repos:repos}),{'content-type':'application/json'});
