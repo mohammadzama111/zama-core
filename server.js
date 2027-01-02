@@ -1412,10 +1412,11 @@ module.exports=async function(req,res){
         // jis repo ka data aakhri sync se purana hai (token ka scope chhota), use saaf mark karo
         const rowMs=row.updated_at?new Date(row.updated_at).getTime():0;
         const stale=!!(syncMs&&rowMs&&(syncMs-rowMs)>60000);
-        const hand=REPO_NOTES[d.name]||null;
-        const autoN=(!hand&&d.note_auto&&d.note_auto.what)?d.note_auto:null;
-        const note=hand||autoN||{};
-        const note_src=hand?'hand':(autoN?'auto':'');
+        const fileN=REPO_NOTES[d.name]||null;
+        const editN=(d.note_hand&&d.note_hand.what)?d.note_hand:null;
+        const autoN=(d.note_auto&&d.note_auto.what)?d.note_auto:null;
+        const note=fileN||editN||autoN||{};
+        const note_src=fileN?'hand':(editN?'edited':(autoN?'auto':''));
         return {name:d.name,full_name:d.full_name||('mohammadzama111/'+d.name),private:!!d.private,
           lang:d.lang||'',desc:d.desc||'',pushed_at:d.pushed_at||'',
           html_url:d.html_url||('https://github.com/mohammadzama111/'+d.name),
@@ -1423,6 +1424,24 @@ module.exports=async function(req,res){
           live:note.live||'',backup:d.backup||'',stale:stale};
       }).sort(function(a,b){return String(b.pushed_at).localeCompare(String(a.pushed_at));});
       return send(res,200,JSON.stringify({ok:true,synced_at:r.at,count:repos.length,repos:repos}),{'content-type':'application/json'});
+    }catch(e){return send(res,500,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});}
+  }
+  if(p==='/api/repos/note'&&req.method==='POST'){
+    if(!valid(sess(req)))return send(res,401,'{"ok":false}','application/json');
+    try{
+      const b=await readBody(req);
+      const name=String(b.name||'').slice(0,120);
+      const what=String(b.what||'').trim().slice(0,300);
+      const how=String(b.how||'').trim().slice(0,200);
+      if(!name)return send(res,400,'{"ok":false,"error":"name chahiye"}','application/json');
+      if(!what)return send(res,400,'{"ok":false,"error":"what khali hai"}','application/json');
+      const j=await sql('select data from gh_repos where id=$1',[name]);
+      const row=(j.rows||[])[0];
+      if(!row)return send(res,404,'{"ok":false,"error":"repo nahi mila"}','application/json');
+      const d=row.data||{};
+      d.note_hand={what:what,how:how,ts:new Date().toISOString()};
+      await sql('update gh_repos set data=$2::jsonb where id=$1',[name,JSON.stringify(d)]);
+      return send(res,200,JSON.stringify({ok:true,name:name,what:what,how:how}),{'content-type':'application/json'});
     }catch(e){return send(res,500,JSON.stringify({ok:false,error:String((e&&e.message)||e)}),{'content-type':'application/json'});}
   }
   if(p==='/api/repos/sync'&&req.method==='POST'){
